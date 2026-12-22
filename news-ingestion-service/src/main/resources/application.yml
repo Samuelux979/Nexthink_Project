@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: news-ingestion-service
+
+server:
+  port: 8081
+
+opensearch:
+  url: ${OPENSEARCH_URL:http://localhost:9200}
