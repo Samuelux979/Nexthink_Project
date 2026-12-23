@@ -2,13 +2,23 @@ package com.ragnews.ingestion;
 
 import com.ragnews.common.NewsEmbedder;
 import com.ragnews.common.OpenSearchClientFactory;
+import com.ragnews.ingestion.config.IngestionProperties;
+import com.ragnews.ingestion.config.NewsSource;
+import com.ragnews.ingestion.config.SourcesLoader;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.util.List;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
 
 @Configuration
+@EnableConfigurationProperties(IngestionProperties.class)
 class AppConfig {
 
     @Bean
@@ -19,5 +29,21 @@ class AppConfig {
     @Bean
     OpenSearchClient openSearchClient(@Value("${opensearch.url}") URI url) {
         return OpenSearchClientFactory.create(url);
+    }
+
+    @Bean
+    List<NewsSource> newsSources(IngestionProperties properties, Environment environment) {
+        return SourcesLoader.load(properties.sourcesFile(), environment::resolvePlaceholders);
+    }
+
+    @Bean
+    RestClient restClient(IngestionProperties properties) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(properties.requestTimeout())
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(properties.requestTimeout());
+        return RestClient.builder().requestFactory(requestFactory).build();
     }
 }

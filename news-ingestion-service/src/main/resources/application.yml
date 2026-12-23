@@ -1,9 +1,23 @@
 spring:
   application:
     name: news-ingestion-service
+  config:
+    import: optional:file:.env[.properties]
 
 server:
   port: 8081
 
 opensearch:
   url: ${OPENSEARCH_URL:http://localhost:9200}
+
+ingestion:
+  sources-file: ${SOURCES_FILE:config/sources.yaml}
+  time-zone: ${INGESTION_TIME_ZONE:Europe/Madrid}
+  request-timeout: 10s
+  max-attempts: 3
+  retry-delay: 1s
+
+# DEBUG shows every step and every article
+logging:
+  level:
+    com.ragnews: ${LOG_LEVEL:INFO}

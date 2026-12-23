@@ -12,11 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /** Needs OpenSearch running: docker compose up -d */
-@SpringBootTest
+@SpringBootTest(properties = "ingestion.sources-file=../config/sources.yaml")
 class OpenSearchRoundTripIT {
-
-    record Article(String title, Instant timestamp) {
-    }
 
     private final String testIndexName = "it-" + UUID.randomUUID();
 
@@ -30,7 +27,8 @@ class OpenSearchRoundTripIT {
 
     @Test
     void storesAndReadsADocument() throws IOException {
-        Article article = new Article("Oil prices rise", Instant.parse("2026-12-22T08:00:00Z"));
+        Article article = new Article("Oil prices rise", "Producers cut output.",
+                "https://news.test/1", "Example", Instant.parse("2026-12-22T08:00:00Z"));
 
         client.index(request -> request.index(testIndexName).id("1").document(article));
 
