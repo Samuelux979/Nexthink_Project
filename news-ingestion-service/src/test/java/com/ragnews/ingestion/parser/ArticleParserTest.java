@@ -3,10 +3,10 @@ package com.ragnews.ingestion.parser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.ragnews.ingestion.Article;
-import com.ragnews.ingestion.RejectedArticle;
 import com.ragnews.ingestion.TestSources;
 import com.ragnews.ingestion.config.NewsSource;
+import com.ragnews.ingestion.model.Article;
+import com.ragnews.ingestion.model.RejectedArticle;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

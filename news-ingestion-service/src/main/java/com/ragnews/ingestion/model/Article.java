@@ -1,4 +1,4 @@
-package com.ragnews.ingestion;
+package com.ragnews.ingestion.model;
 
 import java.time.Instant;
 

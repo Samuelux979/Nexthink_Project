@@ -1,0 +1,69 @@
+# Design decisions
+
+What was decided, why, and which alternatives were left out. The goal is a professional
+solution for the scope of the assignment: a system that runs locally with Docker.
+
+## Foundations
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **Java 21, Spring Boot 4.1.4, OpenSearch 3.10.1** | Java 21 is a widely used LTS version and Spring Boot 4.1 still receives free support | Java 25, Spring Boot 3.5 (its free support has ended) |
+| **Two services plus a shared library, `news-common`** | Articles and queries must be embedded with the same model. If each service had its own copy of that code, they could end up with different models and the search would return bad results without any error | Duplicating the code; a third embedding service, which adds network calls and one more thing that can fail |
+| **Local embedding model, `bge-small-en-v1.5`** | No account, cost or network needed. It clearly beats MiniLM in public retrieval benchmarks (nDCG@10 of 53.5 against 42.4 on average over 13 tasks) and reads up to 512 tokens instead of 256 | MiniLM, multilingual e5-small, OpenAI |
+| **No interface over the embedding model** | There is only one implementation, and LangChain4j already provides an abstraction | A custom `EmbeddingProvider` |
+| **ONNX Runtime pinned to 1.20.0** | The default version does not load on Windows with JDKs that bundle an old Visual C++ runtime | Asking every user to change their JDK |
+
+## Ingestion
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **Sources described in `config/sources.yaml`** | Adding an API that returns JSON to a GET request needs no code. `itemsPath` and the `url` and `timestamp` mappings extend the example of the assignment, because an API returns its articles inside a list | One client class per API |
+| **Spaceflight News as second source** | It needs no key, so the project can be tried without registering, and its field names differ from NewsAPI, which proves that the mapping works | Another API with a key |
+| **Headers and params are both supported** | Each API authenticates in its own way. The NewsAPI key travels in a header because URLs often end up in logs | Only params, as in the example |
+| **Secrets only in `.env` or environment variables** | They never reach the repository, the logs or the API responses | Keys in the YAML file |
+| **An invalid configuration stops the startup; a missing key only skips its source** | The first is a mistake in the project and should be seen at once. The second depends on each computer, and the other sources can still work | Treating both the same way |
+| **3 attempts, waiting 1 s and 2 s, only for temporary errors** | Connection errors, timeouts, 5xx and 429 may be solved by waiting. A 401 or a 404 will not | Retrying everything |
+| **Optional `dateFormat` per source** | Otherwise every article of an API that does not use ISO-8601 would be rejected | Changing the code for each format |
+| **Articles without title, url or valid date are rejected; empty content is allowed** | Without those fields an article cannot be identified, shown or sorted. Some real articles have no description but are still useful | Rejecting them too |
+| **Rejected articles are kept in a separate type, with the reason** | They can be audited, and the compiler guarantees that an incomplete article never reaches the index | Discarding them silently; a `valid` flag that every later step would have to check |
+| **Every result has a status and a reason** | It explains why a source was skipped or failed. If all its articles are rejected it counts as failed | Only logging it |
+| **One page of up to 100 articles per source** | It covers a daily run of both sources and saves requests: the free plan of NewsAPI allows 100 a day | Following every page |
+| **One cron per source plus `POST /ingestions`** | The schedule is required. The endpoint allows a run when the service was off at that time | Only the schedule |
+| **Logs at `INFO` for each run and `DEBUG` for each step** | They show how far a run got before failing, without filling the log in normal use | A single level |
+
+## Vector storage
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **Title and content are embedded together** | The title gives the topic and the content adds context. They fit in the 512 tokens of the model, so no chunking is needed | Only the title |
+| **The id is the SHA-256 of the url** | The same article always gets the same id, so it cannot be stored twice. The url itself could exceed the 512 bytes allowed for an id | Random ids, which would need a search for duplicates |
+| **Only new or changed articles are embedded and written** | The APIs return mostly the same articles every day. Checking them takes a single request, while each embedding takes about 18 ms. In a test with 131 real articles, the first run took 5.7 s and the second 0.6 s | Overwriting everything: simpler, but it repeats the expensive work |
+| **Data is compared directly** | The APIs provide no version number. The texts are short, so storing a hash of the content would add a field without a benefit | A version or a content hash |
+| **If two sources publish the same url, the first one keeps it** | Otherwise they would overwrite each other in every run, which happened with real data | The last one wins |
+| **HNSW index with cosine similarity, Lucene engine** | HNSW finds close vectors without comparing all of them, and cosine compares meaning regardless of the length of the vector. Lucene is enough for this volume | Faiss, better suited to millions of vectors |
+| **The name of the model is stored in the index** | bge-small and other models have the same 384 dimensions, so OpenSearch would accept a mix of vectors that cannot be compared. The ingestion stops with a clear message instead and deletes nothing | Trusting the configuration |
+| **OpenSearch is checked before calling the API** | If the articles cannot be stored, no API request is wasted. The service itself keeps running and tries again in the next run | Refusing to start without OpenSearch |
+| **Bulk indexing; a rejected document does not affect the rest** | One request for all the articles. The ones that OpenSearch rejects are reported with their reason | One request per article |
+| **Runs never overlap** | A manual run could coincide with a scheduled one | Accepting duplicated work and errors when the index is created |
+
+## Decided for the next steps
+
+- **Search:** semantic (k-NN), which is what the assignment asks for. It will be compared with a
+  hybrid search (BM25 and k-NN combined with RRF) on a set of labelled queries. The hybrid one
+  will only be used if it is clearly better.
+- **Sentiment:** classified before storing. If it fails, the article is stored without sentiment,
+  never as neutral, and it is tried again in the next run if the API still returns it.
+- **Metrics:** the required file, plus an `ingestion-runs` index with the result of each run, so
+  that the reasons of past failures are not lost.
+
+## Out of scope and known limitations
+
+- The assignment asks for Docker in a local setup, so there is no cloud deployment, replicas,
+  alerts or backups. OpenSearch has no password and is only reachable from the local machine.
+- A run missed while the service was off is not recovered automatically. `POST /ingestions` does it.
+- `POST /ingestions` has no authentication.
+- The embedding model only works well in English.
+- Dates given as Unix timestamps are not supported.
+- The same story published under two different urls is stored twice.
+- Changing the embedding model requires a new index.
+- "Generation" is not part of the assignment: the search returns articles, not a written answer.
