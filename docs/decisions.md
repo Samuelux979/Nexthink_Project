@@ -46,11 +46,50 @@ solution for the scope of the assignment: a system that runs locally with Docker
 | **Bulk indexing; a rejected document does not affect the rest** | One request for all the articles. The ones that OpenSearch rejects are reported with their reason | One request per article |
 | **Runs never overlap** | A manual run could coincide with a scheduled one | Accepting duplicated work and errors when the index is created |
 
+## Search
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **Minimum score of 0.81, configurable** | k-NN always returns the closest articles, even for a query without meaning. The score is `(1 + cosine) / 2` and this model gives high values to almost everything, so 0.80 does not mean 80% similar. See the measurements below | No minimum; BM25 as a filter; a cross-encoder that scores the results again |
+| **Some valid queries are lost on purpose** | An empty answer is better than unrelated news presented as relevant | A lower minimum |
+| **5 results per page, 20 at most, and up to 50 per query** | The assignment only asks for the Top-K. With the minimum score, 9 out of 10 valid queries had 10 results or fewer | Larger pages |
+| **Pagination with `page`, `size` and `total`** | The minimum score is applied in OpenSearch, so the total is the real number of results, up to 50 | Adding it later, which would change the response |
+| **Every field is returned except the vector** | The 384 numbers are of no use to the person who searches | Only title, score and sentiment |
+| **Nothing found is a `200` with an empty list** | The search worked. The same applies before the first ingestion, with a warning in the log | `404` |
+| **`400` explains the mistake; `503` hides the cause** | A query without letters or numbers is also a `400`. The user can correct the request, but can do nothing about an OpenSearch that is down. The cause is in the log | The same error for everything |
+| **The model of the index is checked in every search** | The index can be replaced while the service is running, and vectors of another model would give wrong results without any error. It takes one small request | Checking only at startup |
+| **5 s limit for OpenSearch, against 30 s in the ingestion** | Somebody is waiting for the search, while the ingestion runs in the background and sends larger requests | The default of 30 s for both |
+| **A minimum score outside 0-1 stops the startup** | Writing `81` instead of `0.81` would leave every search empty without any error | Accepting any number |
+| **No instruction before the query** | The authors of bge suggest starting the queries with a fixed sentence, but consider it optional in version 1.5. With a cutoff chosen on 24 queries and checked on 27 others, both options lost 1 of 12 valid queries, and the sentence let through 2 of 15 wrong ones instead of 0 | Adding the sentence |
+
+### How the minimum score was chosen
+
+97 queries were tried on 129 real articles from December 2026:
+
+| Queries | With results |
+|---|---|
+| With related news | 37 of 42 |
+| Meaningful, without related news ("chocolate cake recipe") | 0 of 35 |
+| Without meaning ("asdfgh qwerty") | 0 of 20 |
+
+- The five lost queries were "video games", "war in eastern Europe", "supreme court judges",
+  "presidential candidate popularity" and "immigration arrest at airport".
+- The value was adjusted with these same queries, so the table is optimistic. An almost equal cutoff
+  (0.808), chosen only with the first 24, was right in 30 of the 32 new valid queries and let
+  through 1 of the 41 new wrong ones.
+- The margin is narrow: the best score of a wrong query was 0.809. With other sources or another
+  model the value has to be measured again (`SEARCH_MIN_SCORE`).
+- Other options on the same articles: MiniLM separated the queries about as well (39 of 42 valid,
+  1 of 55 wrong), so changing the model was not worth it. On the first 51 queries, BM25 as a filter
+  lost 5 of 22 valid ones and let through 3 of 29 wrong ones, and the cross-encoder
+  `ms-marco-MiniLM-L-6-v2` separated them worse.
+
 ## Decided for the next steps
 
-- **Search:** semantic (k-NN), which is what the assignment asks for. It will be compared with a
-  hybrid search (BM25 and k-NN combined with RRF) on a set of labelled queries. The hybrid one
-  will only be used if it is clearly better.
+- **Semantic or hybrid search:** the current semantic search will be compared with a hybrid one (BM25
+  and k-NN combined with RRF) on labelled queries. The hybrid one is only chosen if it finds at least
+  10 points more of the relevant articles, without losing precision or answering more wrong queries.
+  Only the chosen option stays in the code; the results are documented here.
 - **Sentiment:** classified before storing. If it fails, the article is stored without sentiment,
   never as neutral, and it is tried again in the next run if the API still returns it.
 - **Metrics:** the required file, plus an `ingestion-runs` index with the result of each run, so
@@ -63,6 +102,7 @@ solution for the scope of the assignment: a system that runs locally with Docker
 - A run missed while the service was off is not recovered automatically. `POST /ingestions` does it.
 - `POST /ingestions` has no authentication.
 - The embedding model only works well in English.
+- Very general queries may return nothing because of the minimum score.
 - Dates given as Unix timestamps are not supported.
 - The same story published under two different urls is stored twice.
 - Changing the embedding model requires a new index.

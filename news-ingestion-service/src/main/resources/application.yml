@@ -10,6 +10,7 @@ server:
 opensearch:
   url: ${OPENSEARCH_URL:http://localhost:9200}
   index: ${OPENSEARCH_INDEX:news-articles}
+  timeout: 30s
 
 ingestion:
   sources-file: ${SOURCES_FILE:config/sources.yaml}

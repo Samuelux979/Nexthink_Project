@@ -1,9 +1,26 @@
 spring:
   application:
     name: search-service
+  config:
+    import: optional:file:.env[.properties]
+  mvc:
+    problemdetails:
+      enabled: true
 
 server:
   port: 8080
 
 opensearch:
   url: ${OPENSEARCH_URL:http://localhost:9200}
+  index: ${OPENSEARCH_INDEX:news-articles}
+  # Short, because somebody is waiting for the answer
+  timeout: 5s
+
+search:
+  # Less similar articles are not returned. Tuned for bge-small-en-v1.5: see docs/decisions.md
+  min-score: ${SEARCH_MIN_SCORE:0.81}
+
+# DEBUG shows every search
+logging:
+  level:
+    com.ragnews: ${LOG_LEVEL:INFO}

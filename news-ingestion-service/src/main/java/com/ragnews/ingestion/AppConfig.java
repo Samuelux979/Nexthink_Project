@@ -7,6 +7,7 @@ import com.ragnews.ingestion.config.NewsSource;
 import com.ragnews.ingestion.config.SourcesLoader;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,8 +28,9 @@ class AppConfig {
     }
 
     @Bean
-    OpenSearchClient openSearchClient(@Value("${opensearch.url}") URI url) {
-        return OpenSearchClientFactory.create(url);
+    OpenSearchClient openSearchClient(
+            @Value("${opensearch.url}") URI url, @Value("${opensearch.timeout}") Duration timeout) {
+        return OpenSearchClientFactory.create(url, timeout);
     }
 
     @Bean

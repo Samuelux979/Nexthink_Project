@@ -1,5 +1,6 @@
 package com.ragnews.ingestion.storage;
 
+import com.ragnews.common.EmbeddingModelCheck;
 import com.ragnews.common.NewsEmbedder;
 import com.ragnews.ingestion.model.Article;
 import com.ragnews.ingestion.model.IndexedArticle;
@@ -17,7 +18,6 @@ import java.util.Map;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.mapping.DynamicMapping;
-import org.opensearch.client.opensearch._types.mapping.TypeMapping;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.MgetResponse;
 import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
@@ -32,7 +32,6 @@ import org.springframework.stereotype.Component;
 public class ArticleStore {
 
     private static final Logger log = LoggerFactory.getLogger(ArticleStore.class);
-    private static final String MODEL_KEY = "embedding_model";
 
     private final OpenSearchClient client;
     private final String indexName;
@@ -48,14 +47,7 @@ public class ArticleStore {
             createIndex();
             return;
         }
-        TypeMapping mapping = client.indices().getMapping(request -> request.index(indexName))
-                .result().values().iterator().next().mappings();
-        JsonData model = mapping.meta().get(MODEL_KEY);
-        String modelName = model == null ? "unknown" : model.to(String.class);
-        if (!NewsEmbedder.MODEL_NAME.equals(modelName)) {
-            throw new IllegalStateException("Index " + indexName + " was created with the embedding model " + modelName
-                    + " but the current one is " + NewsEmbedder.MODEL_NAME + ". Use a new index or delete this one");
-        }
+        EmbeddingModelCheck.requireCurrentModel(client, indexName);
     }
 
     /** Leaves out the articles that are already stored with the same data. */
@@ -111,7 +103,7 @@ public class ArticleStore {
                 .settings(settings -> settings.knn(true).numberOfReplicas(0))
                 .mappings(mapping -> mapping
                         .dynamic(DynamicMapping.Strict)
-                        .meta(MODEL_KEY, JsonData.of(NewsEmbedder.MODEL_NAME))
+                        .meta(EmbeddingModelCheck.MODEL_KEY, JsonData.of(NewsEmbedder.MODEL_NAME))
                         // The english analyzer matches different forms of a word, such as "price" and "prices"
                         .properties("title", field -> field.text(text -> text.analyzer("english")))
                         .properties("content", field -> field.text(text -> text.analyzer("english")))
