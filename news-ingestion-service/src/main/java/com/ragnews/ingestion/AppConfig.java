@@ -5,6 +5,7 @@ import com.ragnews.common.OpenSearchClientFactory;
 import com.ragnews.ingestion.config.IngestionProperties;
 import com.ragnews.ingestion.config.NewsSource;
 import com.ragnews.ingestion.config.SourcesLoader;
+import com.ragnews.ingestion.sentiment.SentimentExamples;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -36,6 +37,11 @@ class AppConfig {
     @Bean
     List<NewsSource> newsSources(IngestionProperties properties, Environment environment) {
         return SourcesLoader.load(properties.sourcesFile(), environment::resolvePlaceholders);
+    }
+
+    @Bean
+    SentimentExamples sentimentExamples(IngestionProperties properties) {
+        return SentimentExamples.load(properties.sentimentExamplesFile());
     }
 
     @Bean

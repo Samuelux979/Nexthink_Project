@@ -30,7 +30,7 @@ class NewsFetcherTest {
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final NewsFetcher fetcher = new NewsFetcher(builder.build(),
-            new IngestionProperties(null, null, null, 3, Duration.ofMillis(1)));
+            new IngestionProperties(null, null, null, null, 3, Duration.ofMillis(1)));
     private final NewsSource source =
             TestSources.source("Example", Map.of("X-Api-Key", "secret"), Map.of("q", "oil & gas"));
 

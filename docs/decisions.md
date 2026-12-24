@@ -24,7 +24,7 @@ solution for the scope of the assignment: a system that runs locally with Docker
 | **An invalid configuration stops the startup; a missing key only skips its source** | The first is a mistake in the project and should be seen at once. The second depends on each computer, and the other sources can still work | Treating both the same way |
 | **3 attempts, waiting 1 s and 2 s, only for temporary errors** | Connection errors, timeouts, 5xx and 429 may be solved by waiting. A 401 or a 404 will not | Retrying everything |
 | **Optional `dateFormat` per source** | Otherwise every article of an API that does not use ISO-8601 would be rejected | Changing the code for each format |
-| **Articles without title, url or valid date are rejected; empty content is allowed** | Without those fields an article cannot be identified, shown or sorted. Some real articles have no description but are still useful | Rejecting them too |
+| **Articles without title, url or valid date are rejected; empty content is allowed** | Without those fields an article cannot be identified, shown or sorted. A title without letters or numbers counts as missing. Some real articles have no description but are still useful | Rejecting them too |
 | **Rejected articles are kept in a separate type, with the reason** | They can be audited, and the compiler guarantees that an incomplete article never reaches the index | Discarding them silently; a `valid` flag that every later step would have to check |
 | **Every result has a status and a reason** | It explains why a source was skipped or failed. If all its articles are rejected it counts as failed | Only logging it |
 | **One page of up to 100 articles per source** | It covers a daily run of both sources and saves requests: the free plan of NewsAPI allows 100 a day | Following every page |
@@ -121,10 +121,46 @@ small business". The hybrid code was only used for this study and is not in the 
   "politics in the United States"), and 2 of 14 wrong ones returned something ("star signs horoscope"
   and "mission statement examples"). It filters most of the noise, but not all of it.
 
+## Sentiment
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **It means whether the news is good, bad or neither** | "Famine to hit several areas" is written in a neutral tone, but it is not neutral news. This is more useful to somebody who searches news | The tone of the text, the other way to read the assignment |
+| **`bge-small-en-v1.5` with 20 example headlines per sentiment** | A title gets the sentiment whose 3 closest examples are the most similar on average. It gave the best results, and it adds no other model, download or licence | Specialised models, `bart-large-mnli` and an LLM API, which needs a key and has a cost |
+| **Only the title is classified** | It worked better than title and content (82% against 74% correct in the comparison below). The content is often cut or repeats the same text in every article | Title and content |
+| **The examples are in `config/sentiment-examples.yaml`** | They can be corrected without changing the code. The service does not start if a sentiment has fewer than 3 | Examples in the code |
+| **Every stored article has a sentiment** | The sentiment and the vector come from the same model, so if it fails there is no vector to store either. The article is tried again in the next run | Storing it without sentiment and completing it later |
+
+### Comparison
+
+The examples were written after seeing a first set of 106 articles, where this option was right in
+89%. To measure it fairly, headlines of six other NewsAPI categories were used. They were chosen at
+random and labelled before looking at any prediction. These are the results on 136 of them: 77
+neutral, 38 negative and 21 positive.
+
+| Option | Correct | Macro F1 | Negative news detected |
+|---|---|---|---|
+| Always neutral | 57% | 0.24 | 0% |
+| bge with one sentence per sentiment | 60% | 0.56 | 53% |
+| `twitter-roberta-base-sentiment` (126 MB) | 65% | 0.56 | 32% |
+| `distilroberta-financial-news-sentiment` (83 MB) | 75% | 0.71 | 50% |
+| **bge with 20 examples per sentiment** | **82%** | **0.78** | **79%** |
+
+`bart-large-mnli` (1.6 GB) was only tried on the first set, where it was right in 62%.
+
+- **About 8 out of 10 can be expected.** It was right in 78% of another 63 unseen headlines, which makes
+  161 of 199 (81%). In 10 of the 199 it confused positive and negative.
+- Positive news is its weak point: 6 out of 10 titles that it calls positive are so. It also fails with
+  good news about bad things, such as "Utah declares measles outbreak over".
+- Adding 10 more examples per sentiment was tried. It was right in 73% of those 63 headlines instead
+  of 78%, so it was discarded.
+- The labels were assigned by an LLM and were not checked by a person. Debatable headlines were left
+  out: 23 of the first 129, 64 of 200 and 37 of 100. The real result will be somewhat lower with them.
+- The specialised models measure the tone of the text, so the meaning chosen for the labels puts them
+  at a disadvantage.
+
 ## Decided for the next steps
 
-- **Sentiment:** classified before storing. If it fails, the article is stored without sentiment,
-  never as neutral, and it is tried again in the next run if the API still returns it.
 - **Metrics:** the required file, plus an `ingestion-runs` index with the result of each run, so
   that the reasons of past failures are not lost.
 
@@ -134,9 +170,11 @@ small business". The hybrid code was only used for this study and is not in the 
   alerts or backups. OpenSearch has no password and is only reachable from the local machine.
 - A run missed while the service was off is not recovered automatically. `POST /ingestions` does it.
 - `POST /ingestions` has no authentication.
-- The embedding model only works well in English.
+- The embedding model only works well in English, both to search and to classify the sentiment.
+- The sentiment is wrong in about 2 out of 10 articles.
 - Very general queries may return nothing because of the minimum score.
 - Dates given as Unix timestamps are not supported.
 - The same story published under two different urls is stored twice.
 - Changing the embedding model requires a new index.
+- Changing the sentiment examples does not classify again the articles already stored.
 - "Generation" is not part of the assignment: the search returns articles, not a written answer.

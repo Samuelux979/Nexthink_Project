@@ -12,6 +12,7 @@ import com.ragnews.ingestion.embedding.ArticleEmbedder;
 import com.ragnews.ingestion.fetcher.FetchException;
 import com.ragnews.ingestion.fetcher.NewsFetcher;
 import com.ragnews.ingestion.parser.ArticleParser;
+import com.ragnews.ingestion.sentiment.SentimentClassifier;
 import com.ragnews.ingestion.storage.ArticleStore;
 import com.ragnews.ingestion.storage.SaveResult;
 import java.io.IOException;
@@ -56,6 +57,7 @@ class IngestionServiceTest {
 
     private IngestionService createService(NewsSource... sources) {
         return new IngestionService(
-                List.of(sources), fetcher, new ArticleParser(), mock(ArticleEmbedder.class), store);
+                List.of(sources), fetcher, new ArticleParser(),
+                mock(SentimentClassifier.class), mock(ArticleEmbedder.class), store);
     }
 }

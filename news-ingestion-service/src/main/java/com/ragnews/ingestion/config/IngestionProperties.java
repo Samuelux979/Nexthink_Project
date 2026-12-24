@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("ingestion")
 public record IngestionProperties(
         Path sourcesFile,
+        Path sentimentExamplesFile,
         ZoneId timeZone,
         Duration requestTimeout,
         int maxAttempts,

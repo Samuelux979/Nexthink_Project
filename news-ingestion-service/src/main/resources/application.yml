@@ -14,6 +14,7 @@ opensearch:
 
 ingestion:
   sources-file: ${SOURCES_FILE:config/sources.yaml}
+  sentiment-examples-file: ${SENTIMENT_EXAMPLES_FILE:config/sentiment-examples.yaml}
   time-zone: ${INGESTION_TIME_ZONE:Europe/Madrid}
   request-timeout: 10s
   max-attempts: 3

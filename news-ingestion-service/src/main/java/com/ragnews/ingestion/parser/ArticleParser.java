@@ -59,7 +59,8 @@ public class ArticleParser {
         Instant timestamp = parseDate(dateText, mapping.dateFormatter());
 
         List<String> problems = new ArrayList<>();
-        if (title.isEmpty()) {
+        // Invisible characters or symbols alone cannot be classified or searched
+        if (title.codePoints().noneMatch(Character::isLetterOrDigit)) {
             problems.add("missing title");
         }
         if (url.isEmpty()) {

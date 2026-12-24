@@ -11,6 +11,7 @@ import com.ragnews.ingestion.fetcher.NewsFetcher;
 import com.ragnews.ingestion.model.Article;
 import com.ragnews.ingestion.model.IndexedArticle;
 import com.ragnews.ingestion.model.RejectedArticle;
+import com.ragnews.ingestion.sentiment.Sentiment;
 import com.ragnews.ingestion.storage.ArticleStore;
 import com.ragnews.ingestion.storage.SaveResult;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch.OpenSearchClient;
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,7 +34,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** Runs the whole ingestion except the call to the news API. Needs OpenSearch running: docker compose up -d */
-@SpringBootTest(properties = "ingestion.sources-file=../config/sources.yaml")
+@SpringBootTest(properties = {
+        "ingestion.sources-file=../config/sources.yaml",
+        "ingestion.sentiment-examples-file=../config/sentiment-examples.yaml"
+})
 class IngestionPipelineIT {
 
     private static final String INDEX_NAME = "it-" + UUID.randomUUID();
@@ -103,13 +108,24 @@ class IngestionPipelineIT {
     }
 
     @Test
+    void storesTheSentimentInLowerCase() throws IOException {
+        ingest(article("Dozens injured after a train crash", "", "3"));
+
+        long negative = client.count(request -> request.index(INDEX_NAME)
+                .query(query -> query.term(term -> term.field("sentiment").value(FieldValue.of("negative"))))).count();
+
+        assertThat(negative).isEqualTo(1);
+    }
+
+    @Test
     void rejectsOnlyTheArticlesThatOpenSearchDoesNotAccept() throws IOException {
         store.prepareIndex();
         Article article = new Article("Title", "", "https://news.test/1", "Example", Instant.EPOCH);
         Article wrong = new Article("Wrong vector", "", "https://news.test/2", "Example", Instant.EPOCH);
 
         SaveResult result = store.save(List.of(
-                new IndexedArticle(article, newsEmbedder.embed("Title")), new IndexedArticle(wrong, new float[3])));
+                new IndexedArticle(article, Sentiment.NEUTRAL, newsEmbedder.embed("Title")),
+                new IndexedArticle(wrong, Sentiment.NEUTRAL, new float[3])));
 
         assertThat(result.created()).isEqualTo(1);
         assertThat(result.rejected()).singleElement().returns("Wrong vector", RejectedArticle::title);

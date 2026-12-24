@@ -39,7 +39,8 @@ class ArticleParserTest {
                   {"headline": null, "links": {"web": "https://news.test/2"}, "date": "2026-12-22T08:00:00Z"},
                   {"headline": "No url", "date": "2026-12-22T08:00:00Z"},
                   {"headline": "Bad date", "links": {"web": "https://news.test/4"}, "date": "yesterday"},
-                  {"body": "Only content"}
+                  {"body": "Only content"},
+                  {"headline": "\\u200b", "links": {"web": "https://news.test/6"}, "date": "2026-12-22T08:00:00Z"}
                 ]}}
                 """;
 
@@ -50,7 +51,9 @@ class ArticleParserTest {
                 new RejectedArticle("", "https://news.test/2", "Example", "2026-12-22T08:00:00Z", "missing title"),
                 new RejectedArticle("No url", "", "Example", "2026-12-22T08:00:00Z", "missing url"),
                 new RejectedArticle("Bad date", "https://news.test/4", "Example", "yesterday", "invalid timestamp"),
-                new RejectedArticle("", "", "Example", "", "missing title, missing url, missing timestamp"));
+                new RejectedArticle("", "", "Example", "", "missing title, missing url, missing timestamp"),
+                new RejectedArticle(
+                        "\u200b", "https://news.test/6", "Example", "2026-12-22T08:00:00Z", "missing title"));
     }
 
     @ParameterizedTest

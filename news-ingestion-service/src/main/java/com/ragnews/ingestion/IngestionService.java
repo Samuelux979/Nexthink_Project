@@ -8,6 +8,7 @@ import com.ragnews.ingestion.model.Article;
 import com.ragnews.ingestion.model.IndexedArticle;
 import com.ragnews.ingestion.parser.ArticleParser;
 import com.ragnews.ingestion.parser.ParsedArticles;
+import com.ragnews.ingestion.sentiment.SentimentClassifier;
 import com.ragnews.ingestion.storage.ArticleStore;
 import com.ragnews.ingestion.storage.SaveResult;
 import java.io.IOException;
@@ -24,14 +25,16 @@ public class IngestionService {
     private final List<NewsSource> sources;
     private final NewsFetcher fetcher;
     private final ArticleParser parser;
+    private final SentimentClassifier classifier;
     private final ArticleEmbedder embedder;
     private final ArticleStore store;
 
     public IngestionService(List<NewsSource> sources, NewsFetcher fetcher, ArticleParser parser,
-            ArticleEmbedder embedder, ArticleStore store) {
+            SentimentClassifier classifier, ArticleEmbedder embedder, ArticleStore store) {
         this.sources = sources;
         this.fetcher = fetcher;
         this.parser = parser;
+        this.classifier = classifier;
         this.embedder = embedder;
         this.store = store;
     }
@@ -60,9 +63,9 @@ public class IngestionService {
 
             List<Article> pendingArticles = store.findNewOrChanged(articles.accepted());
             int unchanged = articles.accepted().size() - pendingArticles.size();
-            log.debug("{}: {} articles to embed and store, {} already stored",
+            log.debug("{}: {} articles to classify, embed and store, {} already stored",
                     source.name(), pendingArticles.size(), unchanged);
-            List<IndexedArticle> indexedArticles = pendingArticles.stream().map(embedder::embed).toList();
+            List<IndexedArticle> indexedArticles = pendingArticles.stream().map(this::analyze).toList();
             SaveResult saved = store.save(indexedArticles);
 
             SourceResult result = SourceResult.finished(source.name(), unchanged, saved, articles.rejected());
@@ -84,5 +87,9 @@ public class IngestionService {
             log.error("{}: ingestion failed with an unexpected error", source.name(), e);
             return SourceResult.failed(source.name(), e.getMessage());
         }
+    }
+
+    private IndexedArticle analyze(Article article) {
+        return new IndexedArticle(article, classifier.classify(article.title()), embedder.embed(article));
     }
 }
