@@ -50,6 +50,7 @@ solution for the scope of the assignment: a system that runs locally with Docker
 
 | Decision | Why | Alternatives |
 |---|---|---|
+| **Semantic search only (k-NN)** | It is what the assignment asks for, and adding BM25 did not improve it. See the comparison below | Hybrid search: BM25 and k-NN combined with RRF |
 | **Minimum score of 0.81, configurable** | k-NN always returns the closest articles, even for a query without meaning. The score is `(1 + cosine) / 2` and this model gives high values to almost everything, so 0.80 does not mean 80% similar. See the measurements below | No minimum; BM25 as a filter; a cross-encoder that scores the results again |
 | **Some valid queries are lost on purpose** | An empty answer is better than unrelated news presented as relevant | A lower minimum |
 | **5 results per page, 20 at most, and up to 50 per query** | The assignment only asks for the Top-K. With the minimum score, 9 out of 10 valid queries had 10 results or fewer | Larger pages |
@@ -84,12 +85,44 @@ solution for the scope of the assignment: a system that runs locally with Docker
   lost 5 of 22 valid ones and let through 3 of 29 wrong ones, and the cross-encoder
   `ms-marco-MiniLM-L-6-v2` separated them worse.
 
+### Semantic or hybrid search
+
+Both were compared on 129 real articles and 30 new queries, written before running any search. The
+hybrid search was the same semantic one, with its minimum score, combined with BM25 through the RRF
+of OpenSearch. BM25 had to match 75% of the words of the query: matching a single word answered 29 of
+the 55 wrong queries used to choose the minimum score.
+
+The rule was set beforehand: the hybrid search would only be chosen if it found at least 10 points
+more of the relevant articles, without losing precision or answering more wrong queries.
+
+| First 5 results | Semantic | Hybrid |
+|---|---|---|
+| Precision: returned articles that are relevant | **70.7%** | 65.7% |
+| Recall: relevant articles found, out of those found by either search | **97.8%** | 95.6% |
+| MRR: how high the first relevant article appears (1 is the best) | 0.906 | 0.906 |
+| Queries without related news that returned something | **2 of 14** | 4 of 14 |
+
+**The semantic search stays.** BM25 did not find any relevant article for a query that the semantic
+search left empty, and it added results that only share a word, such as a rocket launch for "launch a
+small business". The hybrid code was only used for this study and is not in the project.
+
+- The first three rows are averages over the 16 queries with related news (precision, over the 15
+  that returned something). Four of the 20 queries expected to have news had none among the articles
+  of that day, so they were counted with the 10 wrong ones.
+- The 70 results were labelled by an LLM (LLM-as-a-judge), mixed and without showing which search
+  returned each one. Ten were debatable, but no combination of labels for them brought the hybrid
+  search near the 10 points: the best one gave it 1.4.
+- The labels were not checked by a person. It was not considered necessary, because the result was
+  clear enough to choose: the hybrid search was far from the 10 points even with the most favourable
+  labels for the debatable results.
+- It is a small sample, and one configuration of the hybrid search. It supports not adding
+  complexity here, not a general conclusion.
+- It is also an independent check of the minimum score: 15 of 16 valid queries were answered (all but
+  "politics in the United States"), and 2 of 14 wrong ones returned something ("star signs horoscope"
+  and "mission statement examples"). It filters most of the noise, but not all of it.
+
 ## Decided for the next steps
 
-- **Semantic or hybrid search:** the current semantic search will be compared with a hybrid one (BM25
-  and k-NN combined with RRF) on labelled queries. The hybrid one is only chosen if it finds at least
-  10 points more of the relevant articles, without losing precision or answering more wrong queries.
-  Only the chosen option stays in the code; the results are documented here.
 - **Sentiment:** classified before storing. If it fails, the article is stored without sentiment,
   never as neutral, and it is tried again in the next run if the API still returns it.
 - **Metrics:** the required file, plus an `ingestion-runs` index with the result of each run, so
