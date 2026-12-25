@@ -3,6 +3,7 @@ package com.ragnews.ingestion.fetcher;
 import com.ragnews.ingestion.config.IngestionProperties;
 import com.ragnews.ingestion.config.NewsSource;
 import java.net.URI;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.retry.RetryException;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -34,15 +36,17 @@ public class NewsFetcher {
                 .build());
     }
 
-    public String fetch(NewsSource source) {
+    public FetchedNews fetch(NewsSource source) {
+        AtomicInteger failedRequests = new AtomicInteger();
         try {
-            return retryTemplate.execute(() -> request(source));
+            String json = retryTemplate.execute(() -> request(source, failedRequests));
+            return new FetchedNews(json, failedRequests.get());
         } catch (RetryException e) {
-            throw new FetchException(describe(e.getCause()));
+            throw new FetchException(describe(e.getCause()), failedRequests.get());
         }
     }
 
-    private String request(NewsSource source) {
+    private String request(NewsSource source, AtomicInteger failedRequests) {
         log.debug("{}: sending request", source.name());
         try {
             String json = restClient.get()
@@ -52,7 +56,8 @@ public class NewsFetcher {
                     .body(String.class);
             log.debug("{}: response received, {} characters", source.name(), json == null ? 0 : json.length());
             return json;
-        } catch (RestClientResponseException | ResourceAccessException e) {
+        } catch (RestClientException e) {
+            failedRequests.incrementAndGet();
             log.warn("{}: request failed, {}", source.name(), describe(e));
             throw e;
         }

@@ -159,10 +159,19 @@ neutral, 38 negative and 21 positive.
 - The specialised models measure the tone of the text, so the meaning chosen for the labels puts them
   at a disadvantage.
 
-## Decided for the next steps
+## Metrics
 
-- **Metrics:** the required file, plus an `ingestion-runs` index with the result of each run, so
-  that the reasons of past failures are not lost.
+| Decision | Why | Alternatives |
+|---|---|---|
+| **One JSON file with the totals and the history of every run** | The totals are the five metrics of the assignment. The history shows what happened each day and is the base for a dashboard. The totals are calculated from the runs, so they cannot disagree | CSV, or only the last run |
+| **A run is one ingestion of one source** | Each source has its own schedule, and this shows which one failed | One entry per day |
+| **The sentiment only counts new and updated articles** | The APIs return mostly the same articles every day, and each one would be counted again. Therefore the three counts do not add up to `total_fetched`: the rest are in `unchanged` and `rejected` | Counting everything received |
+| **`failed_requests` counts every failed request, including retries** | It is what the assignment asks for, and it shows that an API is unstable even if the ingestion finishes well | One failure per run |
+| **The reasons of the failures are in the same file, not in an OpenSearch index** | If OpenSearch is down, that failure could not be stored in it. The file also avoids having the same data twice | An `ingestion-runs` index |
+| **A problem with the file never stops the ingestion** | The articles matter more than their metrics. A run that cannot be written is kept in memory and saved with the next one, which happened on Windows when another program was reading the file | Failing the run |
+| **A damaged file is kept with another name** | Nothing is lost, and the metrics continue in a new file | Overwriting it |
+| **It is written to a temporary file that replaces the old one** | The file is never left half written, even if the service stops | Writing over it |
+| **No limit for the history** | Two sources a day for 10 years are 2.5 MB, and adding a run still takes less than a second | Deleting old runs |
 
 ## Out of scope and known limitations
 
@@ -172,6 +181,8 @@ neutral, 38 negative and 21 positive.
 - `POST /ingestions` has no authentication.
 - The embedding model only works well in English, both to search and to classify the sentiment.
 - The sentiment is wrong in about 2 out of 10 articles.
+- If the service is killed during a run, that run is missing in the metrics. A normal stop waits for it.
+- A run whose metrics could not be written is lost if the service stops before the next one.
 - Very general queries may return nothing because of the minimum score.
 - Dates given as Unix timestamps are not supported.
 - The same story published under two different urls is stored twice.

@@ -40,7 +40,7 @@ class NewsFetcherTest {
                 .andExpect(header("X-Api-Key", "secret"))
                 .andRespond(withSuccess("{\"title\": \"Café\"}", MediaType.APPLICATION_JSON));
 
-        assertThat(fetcher.fetch(source)).contains("Café");
+        assertThat(fetcher.fetch(source).json()).contains("Café");
     }
 
     @ParameterizedTest
@@ -49,7 +49,7 @@ class NewsFetcherTest {
         server.expect(times(2), anything()).andRespond(withStatus(HttpStatus.valueOf(status)));
         server.expect(once(), anything()).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
-        assertThat(fetcher.fetch(source)).isEqualTo("{}");
+        assertThat(fetcher.fetch(source)).isEqualTo(new FetchedNews("{}", 2));
         server.verify();
     }
 
@@ -57,7 +57,8 @@ class NewsFetcherTest {
     void stopsAfterThreeAttempts() {
         server.expect(times(3), anything()).andRespond(withException(new IOException("connection lost")));
 
-        assertThatThrownBy(() -> fetcher.fetch(source)).isInstanceOf(FetchException.class);
+        assertThatThrownBy(() -> fetcher.fetch(source))
+                .isInstanceOfSatisfying(FetchException.class, e -> assertThat(e.failedRequests()).isEqualTo(3));
         server.verify();
     }
 

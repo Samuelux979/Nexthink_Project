@@ -1,5 +1,6 @@
 package com.ragnews.ingestion;
 
+import com.ragnews.ingestion.metrics.IngestionRun;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,7 @@ class IngestionController {
     }
 
     @PostMapping("/ingestions")
-    List<SourceResult> ingest() {
+    List<IngestionRun> ingest() {
         log.info("Ingestion requested manually");
         return ingestionService.ingestAll();
     }

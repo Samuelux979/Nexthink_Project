@@ -5,11 +5,13 @@ import com.ragnews.common.NewsEmbedder;
 import com.ragnews.ingestion.model.Article;
 import com.ragnews.ingestion.model.IndexedArticle;
 import com.ragnews.ingestion.model.RejectedArticle;
+import com.ragnews.ingestion.sentiment.Sentiment;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -68,7 +70,7 @@ public class ArticleStore {
     /** Saves all the articles in one request. OpenSearch may reject some of them and accept the rest. */
     public SaveResult save(List<IndexedArticle> articles) throws IOException {
         if (articles.isEmpty()) {
-            return new SaveResult(0, 0, List.of());
+            return new SaveResult(0, 0, Map.of(), List.of());
         }
         BulkRequest.Builder bulkRequest = new BulkRequest.Builder().index(indexName);
         for (IndexedArticle article : articles) {
@@ -79,6 +81,7 @@ public class ArticleStore {
 
         int created = 0;
         int updated = 0;
+        Map<Sentiment, Integer> sentiments = new EnumMap<>(Sentiment.class);
         List<RejectedArticle> rejected = new ArrayList<>();
         // The response keeps the order of the request
         for (int i = 0; i < items.size(); i++) {
@@ -87,13 +90,16 @@ public class ArticleStore {
                 RejectedArticle article = reject(articles.get(i), "not stored: " + item.error().reason());
                 log.warn("{}: rejected {}", article.source(), article);
                 rejected.add(article);
-            } else if ("created".equals(item.result())) {
+                continue;
+            }
+            if ("created".equals(item.result())) {
                 created++;
             } else {
                 updated++;
             }
+            sentiments.merge(articles.get(i).sentiment(), 1, Integer::sum);
         }
-        return new SaveResult(created, updated, rejected);
+        return new SaveResult(created, updated, sentiments, rejected);
     }
 
     private void createIndex() throws IOException {
