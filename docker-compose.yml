@@ -3,6 +3,7 @@ name: rag-news-system
 services:
   opensearch:
     image: opensearchproject/opensearch:3.10.1
+    restart: unless-stopped
     environment:
       discovery.type: single-node
       # Local development only: no TLS or authentication
@@ -19,6 +20,62 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  news-ingestion-service:
+    build:
+      context: .
+      args:
+        SERVICE: news-ingestion-service
+    restart: unless-stopped
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    # The whole file, so that the key of a new source only has to be added to .env
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OPENSEARCH_URL: http://opensearch:9200
+      # By default Java only uses a quarter of the memory, which is not enough for the embedding model
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./config:/app/config:ro
+      - ./data:/app/data
+    # Time to finish a run in progress
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+  search-service:
+    build:
+      context: .
+      args:
+        SERVICE: search-service
+    restart: unless-stopped
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    environment:
+      OPENSEARCH_URL: http://opensearch:9200
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SEARCH_MIN_SCORE: ${SEARCH_MIN_SCORE:-0.81}
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
 
 volumes:
   opensearch-data:

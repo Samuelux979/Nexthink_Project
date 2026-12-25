@@ -28,7 +28,7 @@ solution for the scope of the assignment: a system that runs locally with Docker
 | **Rejected articles are kept in a separate type, with the reason** | They can be audited, and the compiler guarantees that an incomplete article never reaches the index | Discarding them silently; a `valid` flag that every later step would have to check |
 | **Every result has a status and a reason** | It explains why a source was skipped or failed. If all its articles are rejected it counts as failed | Only logging it |
 | **One page of up to 100 articles per source** | It covers a daily run of both sources and saves requests: the free plan of NewsAPI allows 100 a day | Following every page |
-| **One cron per source plus `POST /ingestions`** | The schedule is required. The endpoint allows a run when the service was off at that time | Only the schedule |
+| **One cron per source plus `POST /ingestions`** | The schedule is required and is the normal way to work. The endpoint is only a tool to launch a run by hand, for example to try the system | Only the schedule |
 | **Logs at `INFO` for each run and `DEBUG` for each step** | They show how far a run got before failing, without filling the log in normal use | A single level |
 
 ## Vector storage
@@ -172,6 +172,19 @@ neutral, 38 negative and 21 positive.
 | **A damaged file is kept with another name** | Nothing is lost, and the metrics continue in a new file | Overwriting it |
 | **It is written to a temporary file that replaces the old one** | The file is never left half written, even if the service stops | Writing over it |
 | **No limit for the history** | Two sources a day for 10 years are 2.5 MB, and adding a run still takes less than a second | Deleting old runs |
+
+## Docker
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **Both services also run in Docker** | The whole system starts with one command and without installing Java | Only OpenSearch in Docker |
+| **They are compiled inside Docker, with one `Dockerfile`** | Both are built in the same way, and the result does not depend on the computer | Compiling before; one `Dockerfile` per service |
+| **`config/` and `data/` are folders shared with the container** | A source is added without building again, and the metrics file can be opened directly | Copying the configuration into the image; a Docker volume for the metrics |
+| **Spring Boot Actuator for the health check** | It is the standard way and only exposes `/actuator/health`. It does not check OpenSearch, because restarting a service would not repair it | A custom endpoint |
+| **No run when the service starts** | Each restart would spend API requests. The system works with its daily schedule, and `POST /ingestions` is only a tool to try it | Running at every start |
+| **1 GB for each service, 512 MB of them for Java** | By default Java only takes a quarter, and the embedding model does not fit: the service did not start with 900 MB. The rest is used by ONNX Runtime | No limit |
+| **The services run without administrator permissions, and the configuration is read-only** | A problem in a service has less impact | The default user, `root` |
+| **Only the ingestion service receives the API keys** | The search does not need them | Sharing `.env` with both |
 
 ## Out of scope and known limitations
 
