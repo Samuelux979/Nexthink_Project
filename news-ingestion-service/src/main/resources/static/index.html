@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>News metrics</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<main>
+    <h1>News metrics</h1>
+    <p id="message" role="status">Loading...</p>
+
+    <div id="dashboard" hidden>
+        <dl id="totals"></dl>
+
+        <section>
+            <h2>New and updated articles per day</h2>
+            <p class="note">Last 14 days with runs. An article that is received again without changes is not counted.</p>
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col" class="chart">Articles</th>
+                    <th scope="col" class="number"><span class="key positive"></span>Positive</th>
+                    <th scope="col" class="number"><span class="key neutral"></span>Neutral</th>
+                    <th scope="col" class="number"><span class="key negative"></span>Negative</th>
+                </tr>
+                </thead>
+                <tbody id="days"></tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Latest runs</h2>
+            <p class="note">Last 20 runs. Each one is the ingestion of one source.</p>
+            <table>
+                <thead>
+                <tr>
+                    <th scope="col">Started</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="number">Fetched</th>
+                    <th scope="col" class="number">New</th>
+                    <th scope="col">Reason</th>
+                </tr>
+                </thead>
+                <tbody id="runs"></tbody>
+            </table>
+        </section>
+    </div>
+</main>
+<script src="dashboard.js"></script>
+</body>
+</html>

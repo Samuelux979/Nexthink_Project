@@ -29,7 +29,7 @@ public class MetricsFile {
         this.file = file.toAbsolutePath();
     }
 
-    /** Never throws, because the metrics must not affect the ingestion. A run that cannot be saved is kept for later. */
+    /** Never throws: the metrics must not affect the ingestion. A run that cannot be saved is kept for later. */
     public synchronized void add(IngestionRun run) {
         unsavedRuns.add(run);
         try {
@@ -40,6 +40,11 @@ public class MetricsFile {
         }
     }
 
+    /** Includes the runs that could not be saved yet. */
+    synchronized Metrics current() throws IOException {
+        return read().with(unsavedRuns);
+    }
+
     private Metrics read() throws IOException {
         if (!Files.exists(file)) {
             return Metrics.of(List.of());
@@ -47,6 +52,7 @@ public class MetricsFile {
         byte[] json = Files.readAllBytes(file);
         try {
             return Metrics.of(mapper.readValue(json, Metrics.class).runs());
+            // NullPointerException: it is valid JSON, but without the runs
         } catch (JacksonException | NullPointerException e) {
             Path damagedFile = file.resolveSibling(file.getFileName() + ".damaged-" + System.currentTimeMillis());
             Files.move(file, damagedFile);

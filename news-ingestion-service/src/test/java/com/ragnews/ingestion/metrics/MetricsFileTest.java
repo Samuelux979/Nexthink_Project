@@ -58,6 +58,13 @@ class MetricsFileTest {
                 """);
     }
 
+    @Test
+    void isEmptyBeforeTheFirstRun() throws IOException {
+        Metrics metrics = new MetricsFile(directory.resolve("metrics.json")).current();
+
+        assertThat(metrics).isEqualTo(new Metrics(0, 0, 0, 0, 0, List.of()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "{\"total_fetched\": 10, \"ru", "{}", "null"})
     void keepsADamagedFileAndStartsANewOne(String damagedContent) throws IOException {
@@ -77,6 +84,7 @@ class MetricsFileTest {
         Path folder = Files.createFile(directory.resolve("not-a-folder-yet"));
         MetricsFile metricsFile = new MetricsFile(folder.resolve("metrics.json"));
         assertThatCode(() -> metricsFile.add(FINISHED)).doesNotThrowAnyException();
+        assertThat(metricsFile.current().runs()).containsExactly(FINISHED);
 
         Files.delete(folder);
         metricsFile.add(FINISHED);

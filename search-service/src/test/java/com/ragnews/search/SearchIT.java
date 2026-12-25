@@ -21,7 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Searches in a real index with the real model. Needs OpenSearch running: docker compose up -d */
+/** Searches in a real index with the real model. Needs OpenSearch: docker compose up -d opensearch */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class SearchIT {
 

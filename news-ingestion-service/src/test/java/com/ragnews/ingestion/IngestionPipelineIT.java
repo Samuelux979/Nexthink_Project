@@ -37,8 +37,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.web.context.WebApplicationContext;
 
-/** Runs the whole ingestion except the call to the news API. Needs OpenSearch running: docker compose up -d */
+/** Runs the whole ingestion except the call to the news API. Needs OpenSearch: docker compose up -d opensearch */
 @SpringBootTest(properties = {
         "ingestion.sources-file=../config/sources.yaml",
         "ingestion.sentiment-examples-file=../config/sentiment-examples.yaml"
@@ -114,6 +116,16 @@ class IngestionPipelineIT {
                 IndexedArticle.class).hits().hits().getFirst().source();
 
         assertThat(bestMatch.title()).isEqualTo("Oil prices rise");
+    }
+
+    @Test
+    void servesTheDashboardAndItsData(WebApplicationContext context) throws IOException {
+        ingest(OIL);
+        MockMvcTester mvc = MockMvcTester.from(context);
+
+        assertThat(mvc.get().uri("/")).hasStatusOk().hasForwardedUrl("index.html");
+        assertThat(mvc.get().uri("/metrics")).hasStatusOk()
+                .bodyJson().extractingPath("$.runs[-1].total_fetched").isEqualTo(1);
     }
 
     @Test

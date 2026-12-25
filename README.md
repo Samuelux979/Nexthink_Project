@@ -1,13 +1,14 @@
 # RAG news system
 
-Collects news from external APIs every day, classifies their sentiment and stores them in OpenSearch
-as vectors, so that they can be searched by meaning and not only by exact words.
+Collects news articles from external APIs every day, classifies their sentiment and stores them in
+OpenSearch as vectors, so that they can be searched by meaning and not only by exact words.
 
 ```mermaid
 flowchart LR
     apis[News APIs] -->|every day| ingestion[news-ingestion-service]
     ingestion -->|articles, sentiment and vectors| opensearch[(OpenSearch)]
     ingestion --> metrics[data/metrics.json]
+    metrics --> dashboard[Metrics dashboard]
     user[User] -->|GET /search| search[search-service]
     search -->|k-NN query| opensearch
 ```
@@ -20,14 +21,14 @@ The reasons behind each decision, with the alternatives and the measurements, ar
 You need Docker with Compose 2.24 or later and about 4 GB of free memory. Java is not needed.
 
 1. Copy `.env.example` to `.env` and write your [NewsAPI](https://newsapi.org/) key. Without a key, that
-   source is skipped and the other one, Spaceflight News, still works.
+   source is skipped and the system only has the articles of the other one, Spaceflight News, about space.
 2. Start everything. The first time takes several minutes because of the downloads:
 
    ```
    docker compose up --build -d --wait
    ```
 
-The news are collected every day at 8:00 (Madrid time), so there is nothing to search until the first run.
+The articles are collected every day at 8:00 (Madrid time), so there is nothing to search until the first run.
 To try the system without waiting, launch one run by hand. This is only meant for testing, since the
 daily use relies on the schedule:
 
@@ -38,6 +39,9 @@ curl -X POST http://localhost:8081/ingestions
 In Windows PowerShell, write `curl.exe` instead of `curl`.
 
 `docker compose down` stops everything and keeps the data. `docker compose logs -f` shows the logs.
+
+On Linux, the ingestion service writes in `data/` as the user 1000. If yours is another one (`id -u`),
+run `chmod a+w data` before starting.
 
 ## Searching
 
@@ -71,25 +75,29 @@ curl "http://localhost:8080/search?q=rocket%20launch&page=0&size=5"
 ```
 
 Articles that are not similar enough are left out, so a query unrelated to the stored news returns an empty list.
+Specific queries work best: a single general word, such as "sports", may return nothing even if there are related
+articles. `SEARCH_MIN_SCORE` changes how strict the search is, and the
+[measurements](docs/decisions.md#how-the-minimum-score-was-chosen) explain the default value.
 
 ## Adding a news API
 
-Any API that returns JSON to a GET request can be added without changing the code:
+Any API that returns JSON to a GET request can be added without changing the code.
+[config/sources.yaml](config/sources.yaml) is the example to follow: it has two real APIs and explains every field.
 
-1. Add a block to [config/sources.yaml](config/sources.yaml), which explains every field:
+1. Add a block at the end of that file, with the same indentation as the others:
 
    ```yaml
-   - name: MyApi
-     url: https://api.example.com/news
-     headers:
-       Authorization: ${MY_API_KEY}
-     schedule: "0 30 7 * * ?"
-     itemsPath: $.data.items
-     responseMapping:
-       title: $.headline
-       content: $.summary
-       url: $.link
-       timestamp: $.date
+     - name: MyApi
+       url: https://api.example.com/news
+       headers:
+         Authorization: ${MY_API_KEY}
+       schedule: "0 30 7 * * ?"
+       itemsPath: $.data.items
+       responseMapping:
+         title: $.headline
+         content: $.summary
+         url: $.link
+         timestamp: $.date
    ```
 
 2. If it needs a key, add it to `.env`, such as `MY_API_KEY=...`.
@@ -97,7 +105,11 @@ Any API that returns JSON to a GET request can be added without changing the cod
 
 ## Metrics
 
-`data/metrics.json` is updated after each run of each source. It has the totals and the history:
+Open <http://localhost:8081> to see the dashboard: the totals, the new and updated articles of each day by
+sentiment and the latest runs, with the reason of the ones that failed. Reload the page to update it.
+
+The data comes from `data/metrics.json`, which is updated after each run of each source. It has the totals and
+the history:
 
 ```json
 {
@@ -143,9 +155,6 @@ These variables are optional and go in `.env`:
 The examples used to classify the sentiment are in
 [config/sentiment-examples.yaml](config/sentiment-examples.yaml).
 
-On Linux, the ingestion service writes in `data/` as the user 1000. If yours is another one (`id -u`),
-run `chmod a+w data` once.
-
 ## Development
 
 With JDK 21 or later:
@@ -165,7 +174,7 @@ Docker, stop its container and use:
 
 | Folder | Content |
 |---|---|
-| `news-ingestion-service` | Fetching, parsing, sentiment, storage and metrics |
+| `news-ingestion-service` | Fetching, parsing, sentiment, storage, metrics and dashboard |
 | `search-service` | Search API |
 | `news-common` | Embedding model and OpenSearch client, shared by both |
 | `config` | News sources and examples for the sentiment |

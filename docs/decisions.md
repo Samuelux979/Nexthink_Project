@@ -80,6 +80,11 @@ solution for the scope of the assignment: a system that runs locally with Docker
   through 1 of the 41 new wrong ones.
 - The margin is narrow: the best score of a wrong query was 0.809. With other sources or another
   model the value has to be measured again (`SEARCH_MIN_SCORE`).
+- Single words are harder, because they say little about what is wanted. On the articles of another day,
+  26 of 36 words with related news had results and none of 30 without them. "sports" and "health" were
+  among the lost ones, with their best article at 0.807 and 0.802. Lowering the minimum to 0.80 was
+  tried with these 66 words and the 97 queries: it recovered 4 valid ones, but let through 8 wrong ones,
+  so it stays at 0.81. An LLM decided which words had related news by reading the titles.
 - Other options on the same articles: MiniLM separated the queries about as well (39 of 42 valid,
   1 of 55 wrong), so changing the model was not worth it. On the first 51 queries, BM25 as a filter
   lost 5 of 22 valid ones and let through 3 of 29 wrong ones, and the cross-encoder
@@ -173,6 +178,17 @@ neutral, 38 negative and 21 positive.
 | **It is written to a temporary file that replaces the old one** | The file is never left half written, even if the service stops | Writing over it |
 | **No limit for the history** | Two sources a day for 10 years are 2.5 MB, and adding a run still takes less than a second | Deleting old runs |
 
+## Dashboard
+
+| Decision | Why | Alternatives |
+|---|---|---|
+| **A page served by the ingestion service, with `GET /metrics`** | That service already owns the metrics file, so no other container is needed | Grafana, which needs a plugin to read the JSON; OpenSearch Dashboards, because the metrics are not in OpenSearch |
+| **Totals, articles per day by sentiment and latest runs** | They answer how much was collected, how it changes each day and what failed. The other details stay in `metrics.json` | Showing every field |
+| **HTML, CSS and JavaScript without libraries** | A few bars do not justify a dependency, and the page works without internet | Chart.js |
+| **Each bar has its numbers next to it** | The exact values are visible without moving the mouse, and the page does not depend on telling colors apart | Tooltips |
+| **It is updated when the page is reloaded** | The data changes once a day | Refreshing it automatically |
+| **No news search in the page** | The assignment asks for a dashboard for the metrics, and the search belongs to the other service | A single page for both |
+
 ## Docker
 
 | Decision | Why | Alternatives |
@@ -190,13 +206,13 @@ neutral, 38 negative and 21 positive.
 
 - The assignment asks for Docker in a local setup, so there is no cloud deployment, replicas,
   alerts or backups. OpenSearch has no password and is only reachable from the local machine.
-- A run missed while the service was off is not recovered automatically. `POST /ingestions` does it.
+- A run missed while the service was off is not recovered automatically, but it can be launched by hand.
 - `POST /ingestions` has no authentication.
 - The embedding model only works well in English, both to search and to classify the sentiment.
 - The sentiment is wrong in about 2 out of 10 articles.
 - If the service is killed during a run, that run is missing in the metrics. A normal stop waits for it.
 - A run whose metrics could not be written is lost if the service stops before the next one.
-- Very general queries may return nothing because of the minimum score.
+- Very general queries, above all single words such as "sports", may return nothing because of the minimum score.
 - Dates given as Unix timestamps are not supported.
 - The same story published under two different urls is stored twice.
 - Changing the embedding model requires a new index.
