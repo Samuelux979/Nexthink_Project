@@ -104,18 +104,28 @@ class SearchIT {
     }
 
     private void createIndex(String modelName) throws IOException {
-        client.indices().create(request -> request.index(INDEX_NAME)
+        client.indices().create(request -> request
+                .index(INDEX_NAME)
                 .settings(settings -> settings.knn(true).numberOfReplicas(0))
                 .mappings(mapping -> mapping
                         .meta(EmbeddingModelCheck.MODEL_KEY, JsonData.of(modelName))
                         .properties("embedding", field -> field.knnVector(vector -> vector
                                 .dimension(NewsEmbedder.DIMENSION)
-                                .method(method -> method.name("hnsw").engine("lucene").spaceType("cosinesimil"))))));
+                                .method(method -> method
+                                        .name("hnsw")
+                                        .engine("lucene")
+                                        .spaceType("cosinesimil"))))));
     }
 
     private void store(String title) throws IOException {
-        Map<String, Object> article = Map.of("title", title, "content", "", "url", "https://news.test/" + title.length(),
-                "source", "Example", "timestamp", Instant.EPOCH, "embedding", embedder.embed(title));
+        Map<String, Object> article = Map.of(
+                "title", title,
+                "content", "",
+                "url", "https://news.test/" + title.length(),
+                "source", "Example",
+                "timestamp", Instant.EPOCH,
+                "embedding", embedder.embed(title));
+
         client.index(request -> request.index(INDEX_NAME).document(article).refresh(Refresh.True));
     }
 }

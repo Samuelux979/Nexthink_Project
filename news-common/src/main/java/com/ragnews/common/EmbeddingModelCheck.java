@@ -11,7 +11,6 @@ import org.opensearch.client.opensearch._types.mapping.TypeMapping;
  */
 public final class EmbeddingModelCheck {
 
-    /** Field of the index metadata that holds the name of the model. */
     public static final String MODEL_KEY = "embedding_model";
 
     private EmbeddingModelCheck() {
@@ -21,8 +20,10 @@ public final class EmbeddingModelCheck {
     public static void requireCurrentModel(OpenSearchClient client, String indexName) throws IOException {
         TypeMapping mapping = client.indices().getMapping(request -> request.index(indexName))
                 .result().values().iterator().next().mappings();
+
         JsonData model = mapping.meta().get(MODEL_KEY);
         String modelName = model == null ? "unknown" : model.to(String.class);
+
         if (!NewsEmbedder.MODEL_NAME.equals(modelName)) {
             throw new IncompatibleIndexException("Index " + indexName + " was created with the embedding model "
                     + modelName + " but the current one is " + NewsEmbedder.MODEL_NAME

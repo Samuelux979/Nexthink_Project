@@ -30,7 +30,10 @@ public class SentimentClassifier {
         Map<Sentiment, Double> scores = new EnumMap<>(Sentiment.class);
         exampleVectors.forEach((sentiment, vectors) -> scores.put(sentiment, similarity(titleVector, vectors)));
 
-        Sentiment sentiment = scores.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+        Sentiment sentiment = scores.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .orElseThrow()
+                .getKey();
         log.debug("{}: \"{}\" {}", sentiment, title, scores);
         return sentiment;
     }

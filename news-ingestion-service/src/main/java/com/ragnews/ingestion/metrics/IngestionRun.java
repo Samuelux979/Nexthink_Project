@@ -32,19 +32,33 @@ public record IngestionRun(
     public enum Status { OK, SKIPPED, FAILED }
 
     /** When every article is rejected something is wrong with the source, so it does not count as OK. */
-    public static IngestionRun finished(Instant startedAt, String source, int failedRequests, int unchanged,
-            SaveResult saved, List<RejectedArticle> rejectedByParser) {
+    public static IngestionRun finished(
+            Instant startedAt,
+            String source,
+            int failedRequests,
+            int unchanged,
+            SaveResult saved,
+            List<RejectedArticle> rejectedByParser) {
         List<RejectedArticle> rejected = new ArrayList<>(rejectedByParser);
         rejected.addAll(saved.rejected());
+
         int fetched = saved.created() + saved.updated() + unchanged + rejected.size();
         boolean allRejected = !rejected.isEmpty() && rejected.size() == fetched;
+
         return new IngestionRun(
-                startedAt, source,
+                startedAt,
+                source,
                 allRejected ? Status.FAILED : Status.OK,
                 allRejected ? "All the articles were rejected" : null,
                 fetched,
-                saved.count(Sentiment.POSITIVE), saved.count(Sentiment.NEGATIVE), saved.count(Sentiment.NEUTRAL),
-                failedRequests, saved.created(), saved.updated(), unchanged, rejected);
+                saved.count(Sentiment.POSITIVE),
+                saved.count(Sentiment.NEGATIVE),
+                saved.count(Sentiment.NEUTRAL),
+                failedRequests,
+                saved.created(),
+                saved.updated(),
+                unchanged,
+                rejected);
     }
 
     public static IngestionRun skipped(Instant startedAt, String source, String reason) {

@@ -74,7 +74,9 @@ class SearchControllerTest {
 
     @Test
     void rejectsQueriesThatAreTooLong() throws Exception {
-        mvc.perform(get("/search").param("q", "a".repeat(200))).andExpect(status().isOk());
+        mvc.perform(get("/search").param("q", "a".repeat(200)))
+                .andExpect(status().isOk());
+
         mvc.perform(get("/search").param("q", "a".repeat(201)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", containsString("at most 200 characters")));

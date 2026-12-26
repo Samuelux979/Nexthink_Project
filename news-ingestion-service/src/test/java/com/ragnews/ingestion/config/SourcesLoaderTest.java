@@ -51,17 +51,28 @@ class SourcesLoaderTest {
     @Test
     void rejectsInvalidConfiguration() {
         assertThatThrownBy(() -> load(VALID.replace("0 0 8", "0 0 99"), "secret"))
-                .as("invalid cron").hasMessageContaining("99");
+                .as("invalid cron")
+                .hasMessageContaining("99");
+
         assertThatThrownBy(() -> load(VALID.replace("itemsPath", "itemPath"), "secret"))
-                .as("misspelled property").hasMessageContaining("itemsPath is required");
+                .as("misspelled property")
+                .hasMessageContaining("itemsPath is required");
+
         assertThatThrownBy(() -> load(VALID.replace("url: $.url, ", ""), "secret"))
-                .as("missing mapping").hasMessageContaining("responseMapping.url is required");
+                .as("missing mapping")
+                .hasMessageContaining("responseMapping.url is required");
+
         assertThatThrownBy(() -> load(VALID.replace("$.date }", "$.date, dateFormat: invalid }"), "secret"))
-                .as("invalid date format").hasMessageContaining("pattern letter");
+                .as("invalid date format")
+                .hasMessageContaining("pattern letter");
+
         assertThatThrownBy(() -> load(VALID.replace("https://", ""), "secret"))
-                .as("url without scheme").hasMessageContaining("url must start with");
+                .as("url without scheme")
+                .hasMessageContaining("url must start with");
+
         assertThatThrownBy(() -> load(VALID + VALID.replace("sources:\n", ""), "secret"))
-                .as("repeated name").hasMessageContaining("must be unique");
+                .as("repeated name")
+                .hasMessageContaining("must be unique");
     }
 
     private NewsSource load(String yaml, String key) throws IOException {

@@ -25,8 +25,10 @@ class MetricsFileTest {
     private static final Instant TIME = Instant.parse("2026-12-24T07:00:00Z");
     private static final RejectedArticle REJECTED =
             new RejectedArticle("Bad date", "https://news.test/4", "Example", "yesterday", "invalid timestamp");
-    private static final IngestionRun FINISHED = IngestionRun.finished(TIME, "Example", 1, 5,
-            new SaveResult(3, 1, Map.of(Sentiment.POSITIVE, 1, Sentiment.NEUTRAL, 3), List.of()), List.of(REJECTED));
+    private static final SaveResult SAVED =
+            new SaveResult(3, 1, Map.of(Sentiment.POSITIVE, 1, Sentiment.NEUTRAL, 3), List.of());
+    private static final IngestionRun FINISHED =
+            IngestionRun.finished(TIME, "Example", 1, 5, SAVED, List.of(REJECTED));
 
     @TempDir
     private Path directory;
@@ -83,6 +85,7 @@ class MetricsFileTest {
     void savesARunLaterWhenItCannotBeWritten() throws IOException {
         Path folder = Files.createFile(directory.resolve("not-a-folder-yet"));
         MetricsFile metricsFile = new MetricsFile(folder.resolve("metrics.json"));
+
         assertThatCode(() -> metricsFile.add(FINISHED)).doesNotThrowAnyException();
         assertThat(metricsFile.current().runs()).containsExactly(FINISHED);
 

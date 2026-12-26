@@ -26,16 +26,24 @@ public record NewsSource(
         if (!"http".equals(url.getScheme()) && !"https".equals(url.getScheme())) {
             throw new IllegalArgumentException("url must start with http:// or https://");
         }
+
         Objects.requireNonNull(responseMapping, "responseMapping is required");
         CronExpression.parse(Objects.requireNonNull(schedule, "schedule is required"));
         JsonPath.compile(Objects.requireNonNull(itemsPath, "itemsPath is required"));
+
         headers = headers == null ? Map.of() : headers;
         params = params == null ? Map.of() : params;
     }
 
     NewsSource resolve(UnaryOperator<String> resolver) {
-        return new NewsSource(name, url, resolveValues(headers, resolver), resolveValues(params, resolver),
-                schedule, itemsPath, responseMapping);
+        return new NewsSource(
+                name,
+                url,
+                resolveValues(headers, resolver),
+                resolveValues(params, resolver),
+                schedule,
+                itemsPath,
+                responseMapping);
     }
 
     /** Names of the headers and params that are empty or still contain an unresolved ${VARIABLE}. */
@@ -53,8 +61,9 @@ public record NewsSource(
     }
 
     private static Map<String, String> resolveValues(Map<String, String> values, UnaryOperator<String> resolver) {
-        return values.entrySet().stream().collect(Collectors.toMap(
-                Map.Entry::getKey,
-                entry -> entry.getValue() == null ? "" : resolver.apply(entry.getValue())));
+        return values.entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        entry -> entry.getValue() == null ? "" : resolver.apply(entry.getValue())));
     }
 }

@@ -124,13 +124,17 @@ class IngestionPipelineIT {
         MockMvcTester mvc = MockMvcTester.from(context);
 
         assertThat(mvc.get().uri("/")).hasStatusOk().hasForwardedUrl("index.html");
-        assertThat(mvc.get().uri("/metrics")).hasStatusOk()
-                .bodyJson().extractingPath("$.runs[-1].total_fetched").isEqualTo(1);
+        assertThat(mvc.get().uri("/metrics"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.runs[-1].total_fetched")
+                .isEqualTo(1);
     }
 
     @Test
     void storesAndCountsTheSentimentOfNewArticles() throws IOException {
         String crash = article("Dozens injured after a train crash", "", "3");
+
         IngestionRun firstRun = ingest(crash);
         IngestionRun sameArticle = ingest(crash);
 
@@ -171,7 +175,9 @@ class IngestionPipelineIT {
 
         List<IngestionRun> results = Stream.of(1, 2)
                 .map(run -> CompletableFuture.supplyAsync(() -> ingestionService.ingest(source)))
-                .toList().stream().map(CompletableFuture::join).toList();
+                .toList().stream()
+                .map(CompletableFuture::join)
+                .toList();
 
         assertThat(results).extracting(IngestionRun::status).containsOnly(IngestionRun.Status.OK);
         assertThat(results).extracting(IngestionRun::created).containsExactlyInAnyOrder(1, 0);
@@ -200,6 +206,7 @@ class IngestionPipelineIT {
         when(fetcher.fetch(any()))
                 .thenReturn(new FetchedNews("{\"data\": {\"items\": [" + String.join(",", articles) + "]}}", 0));
         IngestionRun result = ingestionService.ingest(source);
+
         // OpenSearch takes up to a second to make new documents searchable
         client.indices().refresh(request -> request.index(INDEX_NAME));
         return result;
@@ -215,7 +222,12 @@ class IngestionPipelineIT {
 
     private static String article(String title, String content, String id) {
         return """
-                {"headline": "%s", "body": "%s", "links": {"web": "https://news.test/%s"}, "date": "2026-12-22T08:00:00Z"}
+                {
+                  "headline": "%s",
+                  "body": "%s",
+                  "links": {"web": "https://news.test/%s"},
+                  "date": "2026-12-22T08:00:00Z"
+                }
                 """.formatted(title, content, id);
     }
 }

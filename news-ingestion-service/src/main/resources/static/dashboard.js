@@ -25,9 +25,11 @@ function show(metrics) {
         message.textContent = "There are no runs yet. Reload this page after the first scheduled ingestion.";
         return;
     }
+
     showTotals(metrics);
     showDays(metrics.runs);
     showRuns(metrics.runs);
+
     message.hidden = true;
     document.getElementById("dashboard").hidden = false;
 }
@@ -40,6 +42,7 @@ function showTotals(metrics) {
         "Negative": metrics.negative_count,
         "Failed requests": metrics.failed_requests,
     };
+
     for (const [name, value] of Object.entries(totals)) {
         const card = document.createElement("div");
         card.append(element("dt", name), element("dd", value.toLocaleString("en")));
@@ -59,23 +62,29 @@ function showDays(runs) {
             segment.style.width = `${100 * day[sentiment] / largestDay}%`;
             bar.append(segment);
         }
+
         const chart = element("td", "", "chart");
         chart.append(bar);
 
         const row = document.createElement("tr");
-        row.append(element("td", day.name), chart, ...SENTIMENTS.map(name => element("td", day[name], "number")));
+        row.append(
+            element("td", day.name),
+            chart,
+            ...SENTIMENTS.map(name => element("td", day[name], "number")));
         document.getElementById("days").append(row);
     }
 }
 
 function groupByDay(runs) {
     const days = new Map();
+
     for (const run of runs) {
         const name = new Date(run.started_at).toLocaleDateString("en-GB", { dateStyle: "medium" });
         const day = days.get(name) ?? { name, positive: 0, neutral: 0, negative: 0 };
         SENTIMENTS.forEach(sentiment => day[sentiment] += run[`${sentiment}_count`]);
         days.set(name, day);
     }
+
     return [...days.values()];
 }
 
@@ -86,6 +95,7 @@ function total(day) {
 function showRuns(runs) {
     for (const run of runs.slice(-MAX_RUNS).reverse()) {
         const started = new Date(run.started_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
         const row = document.createElement("tr");
         row.append(
             element("td", started),

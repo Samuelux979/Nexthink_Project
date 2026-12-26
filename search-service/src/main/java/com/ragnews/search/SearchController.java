@@ -25,14 +25,17 @@ class SearchController {
     }
 
     @GetMapping("/search")
-    SearchResponse search(@RequestParam String q,
+    SearchResponse search(
+            @RequestParam String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size) {
         String query = q.replaceAll("[\\s\\p{Cntrl}]+", " ").strip();
+
         require(query.codePoints().anyMatch(Character::isLetterOrDigit), "q must contain letters or numbers");
         require(query.length() <= MAX_QUERY_LENGTH, "q must have at most " + MAX_QUERY_LENGTH + " characters");
         require(page >= 0, "page must be 0 or greater");
         require(size >= 1 && size <= MAX_PAGE_SIZE, "size must be between 1 and " + MAX_PAGE_SIZE);
+
         try {
             return searchService.search(query, page, size);
         } catch (IOException | OpenSearchException | IncompatibleIndexException e) {

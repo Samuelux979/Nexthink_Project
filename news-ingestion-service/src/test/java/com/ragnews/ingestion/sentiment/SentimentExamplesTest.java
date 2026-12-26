@@ -28,13 +28,20 @@ class SentimentExamplesTest {
     @Test
     void rejectsAnIncompleteFile() {
         assertThatThrownBy(() -> load(VALID.replace("neutral", "neutrall")))
-                .as("misspelled sentiment").hasMessageContaining("neutral");
+                .as("misspelled sentiment")
+                .hasMessageContaining("neutral");
+
         assertThatThrownBy(() -> load(VALID.replace(", Patient cured", "")))
-                .as("too few examples").hasMessageContaining("At least 3 positive examples");
+                .as("too few examples")
+                .hasMessageContaining("At least 3 positive examples");
+
         assertThatThrownBy(() -> load(VALID.replace("Sales fall", "''")))
-                .as("empty example").hasMessageContaining("negative examples");
+                .as("empty example")
+                .hasMessageContaining("negative examples");
+
         assertThatThrownBy(() -> SentimentExamples.load(directory.resolve("other.yaml")))
-                .as("missing file").hasMessageContaining("not found");
+                .as("missing file")
+                .hasMessageContaining("not found");
     }
 
     private SentimentExamples load(String yaml) throws IOException {

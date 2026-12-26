@@ -21,6 +21,7 @@ public record SentimentExamples(List<String> positive, List<String> negative, Li
         if (!Files.isRegularFile(file)) {
             throw new IllegalStateException("Sentiment examples file not found: " + file.toAbsolutePath());
         }
+
         YAMLMapper mapper = YAMLMapper.builder()
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -28,7 +29,8 @@ public record SentimentExamples(List<String> positive, List<String> negative, Li
     }
 
     private static void requireExamples(String sentiment, List<String> examples) {
-        if (examples == null || examples.size() < MIN_EXAMPLES
+        if (examples == null
+                || examples.size() < MIN_EXAMPLES
                 || examples.stream().anyMatch(example -> example == null || example.isBlank())) {
             throw new IllegalArgumentException(
                     "At least " + MIN_EXAMPLES + " " + sentiment + " examples are required, and none can be empty");

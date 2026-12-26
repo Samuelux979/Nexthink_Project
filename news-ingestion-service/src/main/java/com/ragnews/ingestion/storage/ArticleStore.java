@@ -20,6 +20,7 @@ import java.util.Map;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.mapping.DynamicMapping;
+import org.opensearch.client.opensearch._types.mapping.TypeMapping;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.MgetResponse;
 import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
@@ -52,11 +53,11 @@ public class ArticleStore {
         EmbeddingModelCheck.requireCurrentModel(client, indexName);
     }
 
-    /** Leaves out the articles that are already stored with the same data. */
     public List<Article> findNewOrChanged(List<Article> articles) throws IOException {
         if (articles.isEmpty()) {
             return List.of();
         }
+
         Map<String, Article> articlesById = new LinkedHashMap<>();
         articles.forEach(article -> articlesById.putIfAbsent(createId(article.url()), article));
 
@@ -72,33 +73,43 @@ public class ArticleStore {
         if (articles.isEmpty()) {
             return new SaveResult(0, 0, Map.of(), List.of());
         }
+
         BulkRequest.Builder bulkRequest = new BulkRequest.Builder().index(indexName);
         for (IndexedArticle article : articles) {
             bulkRequest.operations(operation -> operation
                     .index(document -> document.id(createId(article.url())).document(article)));
         }
-        List<BulkResponseItem> items = client.bulk(bulkRequest.build()).items();
 
+        List<BulkResponseItem> items = client.bulk(bulkRequest.build()).items();
+        return summarize(articles, items);
+    }
+
+    /** The items keep the order of the articles sent. */
+    private static SaveResult summarize(List<IndexedArticle> articles, List<BulkResponseItem> items) {
         int created = 0;
         int updated = 0;
         Map<Sentiment, Integer> sentiments = new EnumMap<>(Sentiment.class);
         List<RejectedArticle> rejected = new ArrayList<>();
-        // The response keeps the order of the request
+
         for (int i = 0; i < items.size(); i++) {
+            IndexedArticle article = articles.get(i);
             BulkResponseItem item = items.get(i);
+
             if (item.error() != null) {
-                RejectedArticle article = reject(articles.get(i), "not stored: " + item.error().reason());
-                log.warn("{}: rejected {}", article.source(), article);
-                rejected.add(article);
+                RejectedArticle rejectedArticle = reject(article, "not stored: " + item.error().reason());
+                log.warn("{}: rejected {}", article.source(), rejectedArticle);
+                rejected.add(rejectedArticle);
                 continue;
             }
+
             if ("created".equals(item.result())) {
                 created++;
             } else {
                 updated++;
             }
-            sentiments.merge(articles.get(i).sentiment(), 1, Integer::sum);
+            sentiments.merge(article.sentiment(), 1, Integer::sum);
         }
+
         return new SaveResult(created, updated, sentiments, rejected);
     }
 
@@ -107,20 +118,26 @@ public class ArticleStore {
                 .index(indexName)
                 // A replica could never be assigned with a single node
                 .settings(settings -> settings.knn(true).numberOfReplicas(0))
-                .mappings(mapping -> mapping
-                        .dynamic(DynamicMapping.Strict)
-                        .meta(EmbeddingModelCheck.MODEL_KEY, JsonData.of(NewsEmbedder.MODEL_NAME))
-                        // The english analyzer matches different forms of a word, such as "price" and "prices"
-                        .properties("title", field -> field.text(text -> text.analyzer("english")))
-                        .properties("content", field -> field.text(text -> text.analyzer("english")))
-                        .properties("url", field -> field.keyword(keyword -> keyword))
-                        .properties("source", field -> field.keyword(keyword -> keyword))
-                        .properties("timestamp", field -> field.date(date -> date))
-                        .properties("sentiment", field -> field.keyword(keyword -> keyword))
-                        .properties("embedding", field -> field.knnVector(vector -> vector
-                                .dimension(NewsEmbedder.DIMENSION)
-                                .method(method -> method.name("hnsw").engine("lucene").spaceType("cosinesimil"))))));
+                .mappings(ArticleStore::defineFields));
         log.info("Index {} created for the embedding model {}", indexName, NewsEmbedder.MODEL_NAME);
+    }
+
+    private static TypeMapping.Builder defineFields(TypeMapping.Builder mapping) {
+        return mapping
+                .dynamic(DynamicMapping.Strict)
+                .meta(EmbeddingModelCheck.MODEL_KEY, JsonData.of(NewsEmbedder.MODEL_NAME))
+                .properties("title", field -> field.text(text -> text.analyzer("english")))
+                .properties("content", field -> field.text(text -> text.analyzer("english")))
+                .properties("url", field -> field.keyword(keyword -> keyword))
+                .properties("source", field -> field.keyword(keyword -> keyword))
+                .properties("timestamp", field -> field.date(date -> date))
+                .properties("sentiment", field -> field.keyword(keyword -> keyword))
+                .properties("embedding", field -> field.knnVector(vector -> vector
+                        .dimension(NewsEmbedder.DIMENSION)
+                        .method(method -> method
+                                .name("hnsw")
+                                .engine("lucene")
+                                .spaceType("cosinesimil"))));
     }
 
     private Map<String, Article> findStored(List<String> ids) throws IOException {

@@ -37,9 +37,9 @@ class IngestionServiceTest {
         NewsSource withoutKey = TestSources.source("WithoutKey", Map.of("X-Api-Key", ""), Map.of());
         NewsSource failing = TestSources.source("Failing", Map.of(), Map.of());
         NewsSource working = TestSources.source("Working", Map.of(), Map.of());
+
         when(fetcher.fetch(failing)).thenThrow(new FetchException("HTTP 503", 3));
         when(fetcher.fetch(working)).thenReturn(new FetchedNews("{\"data\": {\"items\": []}}", 1));
-
         when(store.save(List.of())).thenReturn(NOTHING_SAVED);
 
         List<IngestionRun> runs = createService(withoutKey, failing, working).ingestAll();
@@ -76,7 +76,12 @@ class IngestionServiceTest {
 
     private IngestionService createService(NewsSource... sources) {
         return new IngestionService(
-                List.of(sources), fetcher, new ArticleParser(),
-                mock(SentimentClassifier.class), mock(ArticleEmbedder.class), store, metricsFile);
+                List.of(sources),
+                fetcher,
+                new ArticleParser(),
+                mock(SentimentClassifier.class),
+                mock(ArticleEmbedder.class),
+                store,
+                metricsFile);
     }
 }

@@ -25,11 +25,14 @@ class ArticleSearcher {
     private final String indexName;
     private final double minScore;
 
-    ArticleSearcher(OpenSearchClient client, @Value("${opensearch.index}") String indexName,
+    ArticleSearcher(
+            OpenSearchClient client,
+            @Value("${opensearch.index}") String indexName,
             @Value("${search.min-score}") double minScore) {
         if (!(minScore >= 0 && minScore <= 1)) {
             throw new IllegalArgumentException("search.min-score must be between 0 and 1, but it is " + minScore);
         }
+
         this.client = client;
         this.indexName = indexName;
         this.minScore = minScore;
@@ -38,6 +41,7 @@ class ArticleSearcher {
     SearchResponse findSimilar(float[] queryVector, int page, int size) throws IOException {
         try {
             EmbeddingModelCheck.requireCurrentModel(client, indexName);
+
             HitsMetadata<StoredArticle> hits = searchIndex(queryVector, page, size);
             List<SearchResult> results = hits.hits().stream().map(ArticleSearcher::toResult).toList();
             return new SearchResponse(results, page, size, hits.total().value());
@@ -45,6 +49,7 @@ class ArticleSearcher {
             if (!"index_not_found_exception".equals(e.error().type())) {
                 throw e;
             }
+
             log.warn("Index {} does not exist yet. Has any ingestion been run?", indexName);
             return new SearchResponse(List.of(), page, size, 0);
         }
@@ -54,20 +59,28 @@ class ArticleSearcher {
         // Any page after the last result is empty. The limit also avoids an overflow with huge page numbers
         int from = (int) Math.min((long) page * size, MAX_RESULTS);
         List<Float> vector = toList(queryVector);
+
         return client.search(request -> request
-                .index(indexName)
-                .query(query -> query.knn(knn -> knn.field("embedding").vector(vector).k(MAX_RESULTS)))
-                // k-NN always returns the closest articles, even if they have nothing to do with the query
-                .minScore(minScore)
-                .from(from)
-                .size(size)
-                .source(source -> source.filter(filter -> filter.excludes("embedding"))), StoredArticle.class).hits();
+                        .index(indexName)
+                        .query(query -> query.knn(knn -> knn.field("embedding").vector(vector).k(MAX_RESULTS)))
+                        // k-NN always returns the closest articles, even if they have nothing to do with the query
+                        .minScore(minScore)
+                        .from(from)
+                        .size(size)
+                        .source(source -> source.filter(filter -> filter.excludes("embedding"))),
+                StoredArticle.class).hits();
     }
 
     private static SearchResult toResult(Hit<StoredArticle> hit) {
         StoredArticle article = hit.source();
-        return new SearchResult(article.title(), article.content(), article.url(), article.source(),
-                article.timestamp(), article.sentiment(), hit.score());
+        return new SearchResult(
+                article.title(),
+                article.content(),
+                article.url(),
+                article.source(),
+                article.timestamp(),
+                article.sentiment(),
+                hit.score());
     }
 
     private static List<Float> toList(float[] vector) {
@@ -79,6 +92,11 @@ class ArticleSearcher {
     }
 
     private record StoredArticle(
-            String title, String content, String url, String source, Instant timestamp, String sentiment) {
+            String title,
+            String content,
+            String url,
+            String source,
+            Instant timestamp,
+            String sentiment) {
     }
 }

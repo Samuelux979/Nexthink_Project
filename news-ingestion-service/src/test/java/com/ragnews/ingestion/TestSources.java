@@ -20,7 +20,13 @@ public final class TestSources {
 
     private static NewsSource source(
             String name, Map<String, String> headers, Map<String, String> params, String dateFormat) {
-        return new NewsSource(name, URI.create("https://news.test/articles"), headers, params, "0 0 8 * * ?",
-                "$.data.items", new ResponseMapping("$.headline", "$.body", "$.links.web", "$.date", dateFormat));
+        return new NewsSource(
+                name,
+                URI.create("https://news.test/articles"),
+                headers,
+                params,
+                "0 0 8 * * ?",
+                "$.data.items",
+                new ResponseMapping("$.headline", "$.body", "$.links.web", "$.date", dateFormat));
     }
 }

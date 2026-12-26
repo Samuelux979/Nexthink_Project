@@ -22,7 +22,10 @@ class IngestionScheduler implements SchedulingConfigurer {
     private final IngestionService ingestionService;
     private final IngestionProperties properties;
 
-    IngestionScheduler(List<NewsSource> sources, IngestionService ingestionService, IngestionProperties properties) {
+    IngestionScheduler(
+            List<NewsSource> sources,
+            IngestionService ingestionService,
+            IngestionProperties properties) {
         this.sources = sources;
         this.ingestionService = ingestionService;
         this.properties = properties;

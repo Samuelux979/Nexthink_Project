@@ -58,6 +58,20 @@ public class ArticleParser {
         String dateText = readText(fields, mapping.timestamp());
         Instant timestamp = parseDate(dateText, mapping.dateFormatter());
 
+        List<String> problems = findProblems(title, url, dateText, timestamp);
+        if (problems.isEmpty()) {
+            Article article = new Article(title, content, url, source.name(), timestamp);
+            log.debug("{}: accepted {}", source.name(), article);
+            accepted.add(article);
+        } else {
+            RejectedArticle article =
+                    new RejectedArticle(title, url, source.name(), dateText, String.join(", ", problems));
+            log.warn("{}: rejected {}", source.name(), article);
+            rejected.add(article);
+        }
+    }
+
+    private static List<String> findProblems(String title, String url, String dateText, Instant timestamp) {
         List<String> problems = new ArrayList<>();
         // Invisible characters or symbols alone cannot be classified or searched
         if (title.codePoints().noneMatch(Character::isLetterOrDigit)) {
@@ -69,17 +83,7 @@ public class ArticleParser {
         if (timestamp == null) {
             problems.add(dateText.isEmpty() ? "missing timestamp" : "invalid timestamp");
         }
-
-        if (problems.isEmpty()) {
-            Article article = new Article(title, content, url, source.name(), timestamp);
-            log.debug("{}: accepted {}", source.name(), article);
-            accepted.add(article);
-        } else {
-            RejectedArticle article =
-                    new RejectedArticle(title, url, source.name(), dateText, String.join(", ", problems));
-            log.warn("{}: rejected {}", source.name(), article);
-            rejected.add(article);
-        }
+        return problems;
     }
 
     private static String readText(DocumentContext fields, String path) {

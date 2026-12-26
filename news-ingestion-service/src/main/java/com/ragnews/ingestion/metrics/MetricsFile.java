@@ -15,13 +15,14 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Keeps the metrics of every ingestion in a JSON file. */
 @Component
 public class MetricsFile {
 
     private static final Logger log = LoggerFactory.getLogger(MetricsFile.class);
 
-    private final JsonMapper mapper = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
+    private final JsonMapper mapper = JsonMapper.builder()
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .build();
     private final Path file;
     private final List<IngestionRun> unsavedRuns = new ArrayList<>();
 
@@ -49,11 +50,12 @@ public class MetricsFile {
         if (!Files.exists(file)) {
             return Metrics.of(List.of());
         }
+
         byte[] json = Files.readAllBytes(file);
         try {
             return Metrics.of(mapper.readValue(json, Metrics.class).runs());
-            // NullPointerException: it is valid JSON, but without the runs
         } catch (JacksonException | NullPointerException e) {
+            // NullPointerException: it is valid JSON, but without the runs
             Path damagedFile = file.resolveSibling(file.getFileName() + ".damaged-" + System.currentTimeMillis());
             Files.move(file, damagedFile);
             log.error("The metrics file was damaged. It is kept as {} and a new one is started", damagedFile);
@@ -64,9 +66,15 @@ public class MetricsFile {
     /** Writes another file first and then replaces the old one, so that it is never left half written. */
     private void write(Metrics metrics) throws IOException {
         Files.createDirectories(file.getParent());
+
         Path newFile = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.write(newFile, mapper.writeValueAsBytes(metrics), StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE, StandardOpenOption.SYNC);
+        Files.write(
+                newFile,
+                mapper.writeValueAsBytes(metrics),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE,
+                StandardOpenOption.SYNC);
         Files.move(newFile, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 }

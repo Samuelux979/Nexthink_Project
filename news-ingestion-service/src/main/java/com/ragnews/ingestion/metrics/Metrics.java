@@ -6,7 +6,7 @@ import java.util.function.ToIntFunction;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import tools.jackson.databind.annotation.JsonNaming;
 
-/** Content of the metrics file: every run and the sum of all of them. */
+/** Content of the metrics file. The totals are calculated from the runs, so they cannot disagree with them. */
 @JsonNaming(SnakeCaseStrategy.class)
 record Metrics(
         int totalFetched,
@@ -16,7 +16,6 @@ record Metrics(
         int failedRequests,
         List<IngestionRun> runs) {
 
-    /** The totals are always calculated from the runs, so they cannot disagree with them. */
     static Metrics of(List<IngestionRun> runs) {
         return new Metrics(
                 sum(runs, IngestionRun::totalFetched),

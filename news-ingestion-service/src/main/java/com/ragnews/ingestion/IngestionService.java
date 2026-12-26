@@ -11,6 +11,7 @@ import com.ragnews.ingestion.model.Article;
 import com.ragnews.ingestion.model.IndexedArticle;
 import com.ragnews.ingestion.parser.ArticleParser;
 import com.ragnews.ingestion.parser.ParsedArticles;
+import com.ragnews.ingestion.sentiment.Sentiment;
 import com.ragnews.ingestion.sentiment.SentimentClassifier;
 import com.ragnews.ingestion.storage.ArticleStore;
 import com.ragnews.ingestion.storage.SaveResult;
@@ -35,8 +36,13 @@ public class IngestionService {
     private final ArticleStore store;
     private final MetricsFile metricsFile;
 
-    public IngestionService(List<NewsSource> sources, NewsFetcher fetcher, ArticleParser parser,
-            SentimentClassifier classifier, ArticleEmbedder embedder, ArticleStore store,
+    public IngestionService(
+            List<NewsSource> sources,
+            NewsFetcher fetcher,
+            ArticleParser parser,
+            SentimentClassifier classifier,
+            ArticleEmbedder embedder,
+            ArticleStore store,
             MetricsFile metricsFile) {
         this.sources = sources;
         this.fetcher = fetcher;
@@ -56,26 +62,31 @@ public class IngestionService {
      * Synchronized because a manual run could coincide with a scheduled one.
      */
     public synchronized IngestionRun ingest(NewsSource source) {
-        IngestionRun run = run(source, Instant.now().truncatedTo(ChronoUnit.SECONDS));
+        Instant startedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        IngestionRun run = run(source, startedAt);
         metricsFile.add(run);
         return run;
     }
 
     private IngestionRun run(NewsSource source, Instant startedAt) {
         log.info("{}: ingestion started", source.name());
+
         List<String> missingValues = source.missingValues();
         if (!missingValues.isEmpty()) {
             String reason = "No value for " + String.join(", ", missingValues) + ". Is the API key defined?";
             log.warn("{}: skipped. {}", source.name(), reason);
             return IngestionRun.skipped(startedAt, source.name(), reason);
         }
+
         int fetched = 0;
         int failedRequests = 0;
         try {
             // Before fetching, so that no API request is wasted when the articles cannot be stored
             store.prepareIndex();
+
             FetchedNews news = fetcher.fetch(source);
             failedRequests = news.failedRequests();
+
             ParsedArticles articles = parser.parse(news.json(), source);
             fetched = articles.accepted().size() + articles.rejected().size();
 
@@ -83,17 +94,13 @@ public class IngestionService {
             int unchanged = articles.accepted().size() - pendingArticles.size();
             log.debug("{}: {} articles to classify, embed and store, {} already stored",
                     source.name(), pendingArticles.size(), unchanged);
+
             List<IndexedArticle> indexedArticles = pendingArticles.stream().map(this::analyze).toList();
             SaveResult saved = store.save(indexedArticles);
 
             IngestionRun result = IngestionRun.finished(
                     startedAt, source.name(), failedRequests, unchanged, saved, articles.rejected());
-            log.info("{}: ingestion finished, {} fetched: {} created, {} updated, {} unchanged, {} rejected",
-                    source.name(), result.totalFetched(), result.created(), result.updated(), result.unchanged(),
-                    result.rejected().size());
-            if (result.status() == IngestionRun.Status.FAILED) {
-                log.error("{}: ingestion failed. {}", source.name(), result.reason());
-            }
+            logResult(result);
             return result;
         } catch (FetchException e) {
             log.error("{}: ingestion failed. {}", source.name(), e.getMessage());
@@ -109,6 +116,18 @@ public class IngestionService {
     }
 
     private IndexedArticle analyze(Article article) {
-        return new IndexedArticle(article, classifier.classify(article.title()), embedder.embed(article));
+        Sentiment sentiment = classifier.classify(article.title());
+        float[] embedding = embedder.embed(article);
+        return new IndexedArticle(article, sentiment, embedding);
+    }
+
+    private static void logResult(IngestionRun run) {
+        log.info("{}: ingestion finished, {} fetched: {} created, {} updated, {} unchanged, {} rejected",
+                run.source(), run.totalFetched(), run.created(), run.updated(), run.unchanged(),
+                run.rejected().size());
+
+        if (run.status() == IngestionRun.Status.FAILED) {
+            log.error("{}: ingestion failed. {}", run.source(), run.reason());
+        }
     }
 }
