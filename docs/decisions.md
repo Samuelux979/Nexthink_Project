@@ -23,7 +23,7 @@ solution for the scope of the assignment: a system that runs locally with Docker
 | **Secrets only in `.env` or environment variables** | They never reach the repository, the logs or the API responses | Keys in the YAML file |
 | **An invalid configuration stops the startup; a missing key only skips its source** | The first is a mistake in the project and should be seen at once. The second depends on each computer, and the other sources can still work | Treating both the same way |
 | **3 attempts, waiting 1 s and 2 s, only for temporary errors** | Connection errors, timeouts, 5xx and 429 may be solved by waiting. A 401 or a 404 will not | Retrying everything |
-| **Optional `dateFormat` per source** | Otherwise every article of an API that does not use ISO-8601 would be rejected | Changing the code for each format |
+| **Optional `dateFormat` per source: a date pattern or `unix`** | Otherwise every article of an API that does not use ISO-8601 would be rejected. A Unix date is a number, so no pattern can describe it. Seconds and milliseconds are told apart by their digits | Changing the code for each format |
 | **Articles without title, url or valid date are rejected; empty content is allowed** | Without those fields an article cannot be identified, shown or sorted. A title without letters or numbers counts as missing. Some real articles have no description but are still useful | Rejecting them too |
 | **Rejected articles are kept in a separate type, with the reason** | They can be audited, and the compiler guarantees that an incomplete article never reaches the index | Discarding them silently; a `valid` flag that every later step would have to check |
 | **Every result has a status and a reason** | It explains why a source was skipped or failed. If all its articles are rejected it counts as failed | Only logging it |
@@ -213,7 +213,6 @@ neutral, 38 negative and 21 positive.
 - If the service is killed during a run, that run is missing in the metrics. A normal stop waits for it.
 - A run whose metrics could not be written is lost if the service stops before the next one.
 - Very general queries, above all single words such as "sports", may return nothing because of the minimum score.
-- Dates given as Unix timestamps are not supported.
 - The same story published under two different urls is stored twice.
 - Changing the embedding model requires a new index.
 - Changing the sentiment examples does not classify again the articles already stored.

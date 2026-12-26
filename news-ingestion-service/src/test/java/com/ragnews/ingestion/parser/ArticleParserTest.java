@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ArticleParserTest {
 
@@ -27,8 +28,12 @@ class ArticleParserTest {
                 }]}}
                 """;
 
-        assertThat(parser.parse(json, source).accepted()).containsExactly(new Article("Oil prices rise",
-                "Producers cut output.", "https://news.test/1", "Example", Instant.parse("2026-12-22T08:00:00Z")));
+        assertThat(parser.parse(json, source).accepted()).containsExactly(new Article(
+                "Oil prices rise",
+                "Producers cut output.",
+                "https://news.test/1",
+                "Example",
+                Instant.parse("2026-12-22T08:00:00Z")));
     }
 
     @Test
@@ -75,6 +80,36 @@ class ArticleParserTest {
                 .extracting(Article::timestamp).containsExactly(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "1797926400, 2026-12-22T08:00:00Z",
+            "1797926400123, 2026-12-22T08:00:00.123Z",
+            "'\"1797926400\"', 2026-12-22T08:00:00Z"
+    })
+    void readsUnixDatesInSecondsOrMilliseconds(String date, Instant expected) {
+        String json = """
+                {"data": {"items": [
+                  {"headline": "Title", "links": {"web": "https://news.test/1"}, "date": %s}
+                ]}}
+                """.formatted(date);
+
+        assertThat(parser.parse(json, TestSources.sourceWithDateFormat("unix")).accepted())
+                .extracting(Article::timestamp).containsExactly(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1797926400", "17979264001", "2026-12-22T08:00:00Z"})
+    void rejectsNumbersThatAreNotUnixDates(String date) {
+        String json = """
+                {"data": {"items": [
+                  {"headline": "Title", "links": {"web": "https://news.test/1"}, "date": "%s"}
+                ]}}
+                """.formatted(date);
+
+        assertThat(parser.parse(json, TestSources.sourceWithDateFormat("unix")).rejected())
+                .extracting(RejectedArticle::reason).containsExactly("invalid timestamp");
+    }
+
     @Test
     void anEmptyItemDoesNotAffectTheOtherArticles() {
         String json = """
@@ -94,6 +129,7 @@ class ArticleParserTest {
     void failsWhenTheListOfArticlesIsNotFound() {
         assertThatThrownBy(() -> parser.parse("{\"data\": {\"items\": null}}", source))
                 .hasMessageContaining("is not a list");
+
         assertThatThrownBy(() -> parser.parse("{\"status\": \"ok\"}", source)).isInstanceOf(RuntimeException.class);
     }
 }

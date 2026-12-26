@@ -8,6 +8,7 @@
 #   dateFormat       Optional, only when the timestamp is not ISO-8601 (2026-12-22T08:00:00Z).
 #                    Java date pattern, for example "dd/MM/yyyy HH:mm". Month and day names in
 #                    English. UTC is assumed when the date has no time zone.
+#                    Use unix for numbers such as 1797926400 (seconds or milliseconds since 1970).
 sources:
   - name: NewsAPI
     url: https://newsapi.org/v2/top-headlines
