@@ -3,7 +3,9 @@ package com.ragnews.ingestion.fetcher;
 import com.ragnews.ingestion.config.IngestionProperties;
 import com.ragnews.ingestion.config.NewsSource;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.retry.RetryException;
@@ -15,7 +17,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /** Downloads the raw JSON of a source, retrying only the errors that may be temporary. */
 @Component
@@ -28,12 +30,14 @@ public class NewsFetcher {
 
     public NewsFetcher(RestClient restClient, IngestionProperties properties) {
         this.restClient = restClient;
-        this.retryTemplate = new RetryTemplate(RetryPolicy.builder()
+
+        RetryPolicy retryPolicy = RetryPolicy.builder()
                 .maxRetries(properties.maxAttempts() - 1)
                 .delay(properties.retryDelay())
                 .multiplier(2)
                 .predicate(NewsFetcher::isTemporary)
-                .build());
+                .build();
+        this.retryTemplate = new RetryTemplate(retryPolicy);
     }
 
     public FetchedNews fetch(NewsSource source) {
@@ -48,12 +52,14 @@ public class NewsFetcher {
 
     private String request(NewsSource source, AtomicInteger failedRequests) {
         log.debug("{}: sending request", source.name());
+
         try {
             String json = restClient.get()
                     .uri(buildUri(source))
                     .headers(headers -> source.headers().forEach(headers::set))
                     .retrieve()
                     .body(String.class);
+
             log.debug("{}: response received, {} characters", source.name(), json == null ? 0 : json.length());
             return json;
         } catch (RestClientException e) {
@@ -63,10 +69,22 @@ public class NewsFetcher {
         }
     }
 
+    /** The url may already have encoded params of its own, so only the ones of "params" are encoded here. */
     private static URI buildUri(NewsSource source) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUri(source.url());
-        source.params().keySet().forEach(name -> builder.queryParam(name, "{" + name + "}"));
-        return builder.encode().buildAndExpand(source.params()).toUri();
+        String url = source.url().toASCIIString();
+        if (source.params().isEmpty()) {
+            return URI.create(url);
+        }
+
+        String params = source.params().entrySet().stream()
+                .map(param -> encode(param.getKey()) + "=" + encode(param.getValue()))
+                .collect(Collectors.joining("&"));
+        String separator = url.contains("?") ? "&" : "?";
+        return URI.create(url + separator + params);
+    }
+
+    private static String encode(String text) {
+        return UriUtils.encode(text, StandardCharsets.UTF_8);
     }
 
     private static boolean isTemporary(Throwable error) {
@@ -82,6 +100,7 @@ public class NewsFetcher {
         if (error instanceof RestClientResponseException response) {
             return "HTTP " + response.getStatusCode().value();
         }
+
         Throwable cause = error.getCause() == null ? error : error.getCause();
         return cause.getClass().getSimpleName();
     }

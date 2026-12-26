@@ -15,6 +15,7 @@ import com.ragnews.ingestion.TestSources;
 import com.ragnews.ingestion.config.IngestionProperties;
 import com.ragnews.ingestion.config.NewsSource;
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,16 @@ class NewsFetcherTest {
                 .andRespond(withSuccess("{\"title\": \"Café\"}", MediaType.APPLICATION_JSON));
 
         assertThat(fetcher.fetch(source).json()).contains("Café");
+    }
+
+    @Test
+    void keepsTheParamsWrittenInTheUrl() {
+        NewsSource withQuery = new NewsSource("Example", URI.create("https://news.test/articles?q=oil%20price"),
+                Map.of(), Map.of("size", "10"), source.schedule(), source.itemsPath(), source.responseMapping());
+        server.expect(requestTo("https://news.test/articles?q=oil%20price&size=10"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        assertThat(fetcher.fetch(withQuery).json()).isEqualTo("{}");
     }
 
     @ParameterizedTest

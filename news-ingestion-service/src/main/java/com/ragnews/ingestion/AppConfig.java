@@ -8,6 +8,7 @@ import com.ragnews.ingestion.config.SourcesLoader;
 import com.ragnews.ingestion.sentiment.SentimentExamples;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import org.opensearch.client.opensearch.OpenSearchClient;
@@ -17,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
 @Configuration
@@ -50,8 +52,15 @@ class AppConfig {
                 .connectTimeout(properties.requestTimeout())
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.requestTimeout());
-        return RestClient.builder().requestFactory(requestFactory).build();
+
+        return RestClient.builder()
+                .requestFactory(requestFactory)
+                // JSON is UTF-8, but Spring reads it as ISO-8859-1 if the API does not say that it is JSON
+                .configureMessageConverters(converters ->
+                        converters.withStringConverter(new StringHttpMessageConverter(StandardCharsets.UTF_8)))
+                .build();
     }
 }

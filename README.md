@@ -157,7 +157,7 @@ The examples used to classify the sentiment are in
 
 ## Development
 
-With JDK 21 or later:
+With JDK 21 or later. If `java -version` shows an older one, set `JAVA_HOME` to the folder of the JDK first:
 
 ```
 docker compose up -d --wait opensearch
