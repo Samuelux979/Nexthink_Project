@@ -19,9 +19,16 @@ The reasons behind the main decisions and the measurements are in [docs/decision
 
 You need Docker with Compose 2.24 or later and about 4 GB of free memory. Java is not needed.
 
-1. Copy `.env.example` to `.env` and write your [NewsAPI](https://newsapi.org/) key. Without a key, that
+1. Download the project:
+
+   ```
+   git clone https://github.com/Samuelux979/Nexthink_Project.git
+   cd Nexthink_Project
+   ```
+
+2. Copy `.env.example` to `.env` and write your [NewsAPI](https://newsapi.org/) key. Without a key, that
    source is skipped and the system only has the articles of the other one, Spaceflight News, about space.
-2. Start everything. The first time takes several minutes because of the downloads:
+3. Start everything. The first time takes several minutes because of the downloads:
 
    ```
    docker compose up --build -d --wait
@@ -37,7 +44,8 @@ curl -X POST http://localhost:8081/ingestions
 
 In Windows PowerShell, write `curl.exe` instead of `curl`.
 
-`docker compose down` stops everything and keeps the data. `docker compose logs -f` shows the logs.
+`docker compose down` stops everything and keeps the data. With `-v`, it also deletes the stored articles.
+`docker compose logs -f` shows the logs.
 
 On Linux, the ingestion service writes in `data/` as the user 1000. If yours is another one (`id -u`),
 run `chmod a+w data` before starting.
