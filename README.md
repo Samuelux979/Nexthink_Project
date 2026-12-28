@@ -108,7 +108,14 @@ Any API that returns JSON to a GET request can be added without changing the cod
    ```
 
 2. If it needs a key, add it to `.env`, such as `MY_API_KEY=...`.
-3. Apply the changes: `docker compose up -d --force-recreate news-ingestion-service`
+3. Restart the service. It only reads the file when it starts, so until then the new source is ignored:
+
+   ```
+   docker compose up -d --force-recreate --wait news-ingestion-service
+   ```
+
+4. The new articles arrive with the next run. Wait for the schedule or launch one by hand, as in
+   [Getting started](#getting-started).
 
 ## Metrics
 
