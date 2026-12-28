@@ -13,8 +13,7 @@ flowchart LR
     search -->|k-NN query| opensearch
 ```
 
-The reasons behind each decision, with the alternatives and the measurements, are in
-[docs/decisions.md](docs/decisions.md).
+The reasons behind the main decisions and the measurements are in [docs/decisions.md](docs/decisions.md).
 
 ## Getting started
 
@@ -77,7 +76,7 @@ curl "http://localhost:8080/search?q=rocket%20launch&page=0&size=5"
 Articles that are not similar enough are left out, so a query unrelated to the stored news returns an empty list.
 Specific queries work best: a single general word, such as "sports", may return nothing even if there are related
 articles. `SEARCH_MIN_SCORE` changes how strict the search is, and the
-[measurements](docs/decisions.md#how-the-minimum-score-was-chosen) explain the default value.
+[measurements](docs/decisions.md#why-can-a-search-return-nothing) explain the default value.
 
 ## Adding a news API
 
@@ -186,4 +185,4 @@ Docker, stop its container and use:
 - It only works well with news and queries in English.
 - The sentiment is wrong in about 2 out of 10 articles.
 
-The complete list is in [docs/decisions.md](docs/decisions.md#out-of-scope-and-known-limitations).
+The complete list is in [docs/decisions.md](docs/decisions.md#scope-and-known-limitations).
